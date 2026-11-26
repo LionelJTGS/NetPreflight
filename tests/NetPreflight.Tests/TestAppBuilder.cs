@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Headless;
 
 [assembly: AvaloniaTestApplication(typeof(NetPreflight.Tests.TestAppBuilder))]
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
 
 namespace NetPreflight.Tests;
 
