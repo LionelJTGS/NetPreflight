@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Material.Icons;
@@ -19,6 +20,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<CheckItemViewModel> LeftItems { get; } = [];
     public ObservableCollection<CheckItemViewModel> RightItems { get; } = [];
     public ObservableCollection<HistoryRowViewModel> HistoryRows { get; } = [];
+    public ObservableCollection<PassportStampViewModel> PassportStamps { get; } = [];
 
     [ObservableProperty]
     private string _overallText = "正在检测…";
@@ -31,6 +33,20 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private string _overallState = "Running";
+
+    [ObservableProperty]
+    private string _gradeText = "";
+
+    [ObservableProperty]
+    private bool _hasGrade;
+
+    public string GradeLabel => $"评级 {GradeText}";
+
+    [ObservableProperty]
+    private string _passportSummaryText = "暂无入境记录，完成一次检测后自动盖章";
+
+    [ObservableProperty]
+    private bool _isPassportEmpty = true;
 
     [ObservableProperty]
     private int _score;
@@ -279,6 +295,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnMonitorLastProbeTextChanged(string value) => OnPropertyChanged(nameof(MonitorPillTooltip));
     partial void OnMonitorStatusTextChanged(string value) => OnPropertyChanged(nameof(MonitorPillTooltip));
+    partial void OnGradeTextChanged(string value) => OnPropertyChanged(nameof(GradeLabel));
 
     public void ResetForRun(
         string previousIp = "",
@@ -323,6 +340,8 @@ public partial class MainWindowViewModel : ObservableObject
         OverallText = "正在检测…";
         OverallSubtitle = "正在并发体检网络出口与环境风险…";
         OverallIconKind = MaterialIconKind.Loading;
+        GradeText = "";
+        HasGrade = false;
 
         Score = 0;
         ScoreSweep = 90;
@@ -499,6 +518,8 @@ public partial class MainWindowViewModel : ObservableObject
         Score = score;
         ScoreText = score.ToString();
         ScoreSweep = score >= 100 ? 359.9 : score * 3.6;
+        GradeText = Verdicts.GradeFor(score);
+        HasGrade = true;
         SetScoreDelta(score, previousScore);
         if (score >= 90)
         {
@@ -559,6 +580,8 @@ public partial class MainWindowViewModel : ObservableObject
         Score = score;
         ScoreSweep = score >= 100 ? 359.9 : Math.Clamp(score * 3.6, 0, 359.9);
         ScoreText = score.ToString();
+        GradeText = Verdicts.GradeFor(score);
+        HasGrade = true;
         SetScoreDelta(score, previousScore);
 
         var extraParts = new List<string>();
@@ -716,5 +739,59 @@ public partial class MainWindowViewModel : ObservableObject
         if (span.TotalHours < 1) return $"{(int)span.TotalMinutes} 分钟前";
         if (span.TotalDays < 1) return $"{(int)span.TotalHours} 小时前";
         return $"{(int)span.TotalDays} 天前";
+    }
+
+    public void LoadPassport(
+        IReadOnlyList<HistoryEntry> entries,
+        IReadOnlyCollection<string> unsupportedCountries,
+        Func<string, string>? nameResolver = null,
+        Func<string, Bitmap?>? flagResolver = null)
+    {
+        var stamps = PassportStats.Compute(entries);
+        PassportStamps.Clear();
+
+        if (stamps.Count == 0)
+        {
+            IsPassportEmpty = true;
+            PassportSummaryText = "暂无入境记录，完成一次检测后自动盖章";
+            return;
+        }
+
+        var resolveName = nameResolver ?? FlagService.GetCountryName;
+        var resolveFlag = flagResolver ?? FlagService.GetFlag;
+
+        var totalVisits = stamps.Sum(s => s.Visits);
+        var earliest = stamps[0].FirstSeen;
+        var earliestStr = earliest != default ? earliest.ToLocalTime().ToString("yyyy-MM-dd") : "—";
+        PassportSummaryText = $"已到访 {stamps.Count} 个国家/地区 · 共入境 {totalVisits} 次 · 首次记录 {earliestStr}";
+        IsPassportEmpty = false;
+
+        foreach (var s in stamps)
+        {
+            var name = resolveName(s.Country);
+            if (string.IsNullOrWhiteSpace(name))
+                name = s.Country;
+
+            var restricted = unsupportedCountries.Any(u =>
+                string.Equals(u?.Trim(), s.Country, StringComparison.OrdinalIgnoreCase));
+            var asciiSum = s.Country.Sum(c => (int)c);
+            var angle = (asciiSum % 17) - 8;
+
+            PassportStamps.Add(new PassportStampViewModel
+            {
+                CountryCode = s.Country,
+                CountryName = name,
+                Flag = resolveFlag(s.Country),
+                FirstSeenText = s.FirstSeen != default
+                    ? $"首次入境 {s.FirstSeen.ToLocalTime():yyyy-MM-dd}"
+                    : "首次入境 —",
+                LastSeenText = s.LastSeen != default
+                    ? $"最近 {s.LastSeen.ToLocalTime():MM-dd HH:mm}"
+                    : "最近 —",
+                VisitsText = $"入境 {s.Visits} 次",
+                IsRestricted = restricted,
+                StampTransform = new RotateTransform(angle)
+            });
+        }
     }
 }

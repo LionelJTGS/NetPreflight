@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using NetPreflight.App.Controls;
 using NetPreflight.App.Views;
 using Xunit;
 
@@ -18,11 +19,17 @@ public class MainWindowTests
             win.Show();
             Assert.NotNull(win.FindControl<Border>("OverallBanner"));
             Assert.NotNull(win.FindControl<Grid>("ScoreRing"));
+            Assert.NotNull(win.FindControl<RadarView>("HeroRadar"));
             Assert.NotNull(win.FindControl<Avalonia.Controls.Shapes.Arc>("ScoreArc"));
             Assert.NotNull(win.FindControl<TextBlock>("ScoreTextBlock"));
             Assert.NotNull(win.FindControl<Grid>("ScoreOverlay"));
             Assert.NotNull(win.FindControl<Avalonia.Controls.Shapes.Arc>("ScoreOverlayArc"));
             Assert.NotNull(win.FindControl<TextBlock>("ScoreOverlayNumber"));
+            Assert.NotNull(win.FindControl<Border>("ScoreOverlayStamp"));
+            Assert.NotNull(win.FindControl<WorldMapView>("FlagOverlayMap"));
+            Assert.NotNull(win.FindControl<ScanlineView>("ScanlineOverlay"));
+            Assert.NotNull(win.FindControl<Button>("SkinBtn"));
+            Assert.NotNull(win.FindControl<ItemsControl>("PassportList"));
             Assert.NotNull(win.FindControl<Button>("MonitorPill"));
             Assert.NotNull(win.FindControl<TextBlock>("OverallText"));
             Assert.NotNull(win.FindControl<ProgressBar>("ScanProgress"));

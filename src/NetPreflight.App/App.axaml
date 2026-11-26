@@ -26,6 +26,7 @@
                     <SolidColorBrush x:Key="SkipSoft" Color="#EEF1F5" />
                     <SolidColorBrush x:Key="RunningBrush" Color="#2563EB" />
                     <SolidColorBrush x:Key="RunningSoft" Color="#E8F0FE" />
+                    <SolidColorBrush x:Key="MapLand" Color="#DCE3EE" />
                 </ResourceDictionary>
 
                 <ResourceDictionary x:Key="Dark">
@@ -48,6 +49,7 @@
                     <SolidColorBrush x:Key="SkipSoft" Color="#262A31" />
                     <SolidColorBrush x:Key="RunningBrush" Color="#4C8DFF" />
                     <SolidColorBrush x:Key="RunningSoft" Color="#1E2A44" />
+                    <SolidColorBrush x:Key="MapLand" Color="#2C3340" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

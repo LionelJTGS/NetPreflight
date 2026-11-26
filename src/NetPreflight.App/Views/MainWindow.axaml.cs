@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -25,7 +26,8 @@ public sealed record MainWindowOptions(
     string? DemoFlag = null,
     string? DemoPrev = null,
     string? DemoToast = null,
-    int? DemoScore = null);
+    int? DemoScore = null,
+    string? SkinOverride = null);
 
 public partial class MainWindow : Window
 {
@@ -47,11 +49,14 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _checkCts;
     private CancellationTokenSource? _animCts;
     private Task? _flagOverlayTask;
+    private readonly List<Task> _pendingReveals = [];
     private DispatcherTimer? _countdownTimer;
     private ToastWindow? _activeToast;
     private int _countdownLeft;
+    private string _lastTrayState = "none";
 
     public event Action<string>? TrayTooltipChanged;
+    public event Action<string, bool>? TrayStatusChanged;
 
     public MainWindow() : this(new MainWindowOptions(SkipAutoStart: SkipAutoStartForTests))
     {
@@ -90,13 +95,19 @@ public partial class MainWindow : Window
         _monitor.AlertTriggered += alert => Dispatcher.UIThread.Post(() =>
         {
             RefreshHistoryView();
+            RefreshPassportView();
+            RaiseTray(alert.IsSevere ? "red" : _lastTrayState, true);
             ShowToastAlert(alert);
         });
 
         RefreshHistoryView();
+        RefreshPassportView();
+        ApplySkinVisuals(_options.SkinOverride ?? _cfg.Theme ?? "system");
 
         if (string.Equals(_options.StartTab, "history", StringComparison.OrdinalIgnoreCase))
             MainTabs.SelectedIndex = 1;
+        else if (string.Equals(_options.StartTab, "passport", StringComparison.OrdinalIgnoreCase))
+            MainTabs.SelectedIndex = 2;
 
         _initializing = false;
 
@@ -117,15 +128,73 @@ public partial class MainWindow : Window
         _ = StartChecksAsync();
     }
 
+    private void RaiseTray(string state, bool blink)
+    {
+        _lastTrayState = state;
+        TrayStatusChanged?.Invoke(state, blink);
+    }
+
+    private void ApplySkinVisuals(string? skin)
+    {
+        var s = skin?.Trim().ToLowerInvariant() ?? "system";
+        App.ApplySkin(s);
+        Classes.Set("skin-cyber", s == "cyber");
+        Classes.Set("skin-terminal", s == "terminal");
+        FontFamily = s == "terminal"
+            ? new FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI")
+            : new FontFamily("Microsoft YaHei UI, PingFang SC, Segoe UI, Inter");
+        ScanlineOverlay.IsVisible = s is "cyber" or "terminal";
+        ScanlineOverlay.Opacity = s == "terminal" ? 0.08 : 0.05;
+    }
+
+    private void OnSkinMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string skin })
+        {
+            _cfg.Theme = skin;
+            ConfigStore.Save(_paths, _cfg);
+            ApplySkinVisuals(skin);
+        }
+    }
+
+    private void RefreshPassportView()
+    {
+        var entries = HistoryStore.Load(_paths);
+        _vm.LoadPassport(entries, _cfg.UnsupportedCountries ?? []);
+    }
+
+    private void UpdateRadar()
+    {
+        var states = _vm.Items.Select(item =>
+            item.IsPass ? "pass"
+            : item.IsUnignoredWarn ? "warn"
+            : item.IsEffectiveIgnored ? "ignored"
+            : item.IsFail ? "fail"
+            : item.IsSkip ? "skip"
+            : "pending").ToList();
+        HeroRadar.SetDotStates(states);
+    }
+
     private void WireEvents()
     {
         TargetDesktopBtn.IsCheckedChanged += OnTargetRadioChanged;
         TargetCodeBtn.IsCheckedChanged += OnTargetRadioChanged;
 
-        MainTabs.SelectionChanged += (_, _) =>
+        MainTabs.SelectionChanged += (_, e) =>
         {
+            if (!ReferenceEquals(e.Source, MainTabs)) return;
             if (MainTabs.SelectedIndex == 1)
+            {
                 RefreshHistoryView();
+                if (_cfg.EnableAnimations ?? true)
+                    _ = AnimateHistoryRowsAsync();
+            }
+            else if (MainTabs.SelectedIndex == 2)
+            {
+                RefreshPassportView();
+                if (_cfg.EnableAnimations ?? true)
+                    _ = AnimatePassportStampsAsync();
+            }
         };
 
         RefreshHistoryBtn.Click += (_, _) => RefreshHistoryView();
@@ -279,6 +348,8 @@ public partial class MainWindow : Window
         _cfg.IgnoredChecks = list;
         ConfigStore.Save(_paths, _cfg);
         _overall = _vm.RecomputeOverall(list);
+        UpdateRadar();
+        RaiseTray(OverallToTrayState(_overall), false);
     }
 
     private void OnAdviceAction(AdviceAction action)
@@ -445,6 +516,7 @@ public partial class MainWindow : Window
         CancelChecks();
         CancelAnimations();
         _flagOverlayTask = null;
+        _pendingReveals.Clear();
 
         var cts = new CancellationTokenSource();
         _checkCts = cts;
@@ -465,6 +537,8 @@ public partial class MainWindow : Window
             enableAnim,
             _cfg.IgnoredChecks,
             stateBefore.LastScore);
+        UpdateRadar();
+        RaiseTray("running", false);
 
         var targetSnapshot = _target;
         var cfgSnapshot = _cfg;
@@ -480,26 +554,31 @@ public partial class MainWindow : Window
                 res => Dispatcher.UIThread.Post(() =>
                 {
                     if (cts.IsCancellationRequested) return;
-                    _vm.ApplyResult(res);
-
-                    if (string.Equals(res.Id, "ip", StringComparison.OrdinalIgnoreCase) && _vm.HasExitFlag)
-                    {
-                        if (enableAnim)
-                        {
-                            _ = PlayHeroFlagPopAsync(animCts.Token);
-                            if (_vm.ShouldShowFlagOverlay)
-                                _flagOverlayTask = PlayFlagOverlayAsync(holdMs: 1200, animCts.Token);
-                        }
-                    }
+                    if (!enableAnim || string.Equals(res.Id, "fatal", StringComparison.OrdinalIgnoreCase))
+                        ApplyAndHandle(res, enableAnim, cts, animCts);
+                    else
+                        _pendingReveals.Add(RevealAsync(res, enableAnim, cts, animCts));
                 }),
                 cts.Token), cts.Token);
+
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            try
+            {
+                await Task.WhenAll(_pendingReveals.ToArray());
+            }
+            catch
+            {
+                // 忽略翻牌动画被取消
+            }
 
             if (cts.IsCancellationRequested) return;
 
             _overall = Verdicts.GetOverall(list, cfgSnapshot.IgnoredChecks);
             _vm.FinishRun(_overall, stateBefore.LastScore);
+            RaiseTray(OverallToTrayState(_overall), false);
             StateStore.SaveMerge(_paths, lastScore: _vm.Score);
             RefreshHistoryView();
+            RefreshPassportView();
 
             _monitor.SetBaseline(_vm.ExitIp == "—" ? null : _vm.ExitIp, _vm.ExitCountryCode);
             if (!_options.SkipAutoStart)
@@ -540,7 +619,117 @@ public partial class MainWindow : Window
             _vm.ApplyResult(CheckResult.Create("fatal", "检测异常", CheckStatus.Fail,
                 $"后台检测发生异常：{ex.Message}", ex.ToString()));
             _overall = Overall.Red;
+            RaiseTray("red", false);
         }
+    }
+
+    private static string OverallToTrayState(Overall overall) => overall switch
+    {
+        Overall.Green => "green",
+        Overall.Yellow => "yellow",
+        _ => "red"
+    };
+
+    private void ApplyAndHandle(
+        CheckResult res,
+        bool enableAnim,
+        CancellationTokenSource cts,
+        CancellationTokenSource animCts)
+    {
+        if (cts.IsCancellationRequested) return;
+        _vm.ApplyResult(res);
+        UpdateRadar();
+
+        if (string.Equals(res.Id, "ip", StringComparison.OrdinalIgnoreCase) && _vm.HasExitFlag && enableAnim)
+        {
+            _ = PlayHeroFlagPopAsync(animCts.Token);
+            if (_vm.ShouldShowFlagOverlay)
+                _flagOverlayTask = PlayFlagOverlayAsync(holdMs: 1200, animCts.Token);
+        }
+    }
+
+    private async Task RevealAsync(
+        CheckResult res,
+        bool enableAnim,
+        CancellationTokenSource cts,
+        CancellationTokenSource animCts)
+    {
+        var item = _vm.Items.FirstOrDefault(x => string.Equals(x.Id, res.Id, StringComparison.OrdinalIgnoreCase));
+        var card = item is not null ? FindCheckCard(item) : null;
+        if (card is null)
+        {
+            ApplyAndHandle(res, enableAnim, cts, animCts);
+            return;
+        }
+
+        try
+        {
+            card.RenderTransformOrigin = RelativePoint.Center;
+            card.RenderTransform = new ScaleTransform(1.0, 1.0);
+
+            var flipOut = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(130),
+                Easing = new CubicEaseIn(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.0) } }
+                }
+            };
+            await flipOut.RunAsync(card, animCts.Token);
+
+            if (cts.IsCancellationRequested || animCts.IsCancellationRequested)
+                return;
+
+            ApplyAndHandle(res, enableAnim, cts, animCts);
+
+            var flipIn = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(220),
+                Easing = new BackEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0) } }
+                }
+            };
+            await flipIn.RunAsync(card, animCts.Token);
+        }
+        catch
+        {
+            if (!cts.IsCancellationRequested && item is not null && !item.IsDone)
+                ApplyAndHandle(res, enableAnim, cts, animCts);
+        }
+        finally
+        {
+            card.RenderTransform = new ScaleTransform(1.0, 1.0);
+        }
+    }
+
+    private Border? FindCheckCard(CheckItemViewModel item)
+    {
+        Control? container = null;
+        var leftIdx = _vm.LeftItems.IndexOf(item);
+        if (leftIdx >= 0)
+        {
+            container = LeftChecks.ContainerFromIndex(leftIdx);
+        }
+        else
+        {
+            var rightIdx = _vm.RightItems.IndexOf(item);
+            if (rightIdx >= 0)
+                container = RightChecks.ContainerFromIndex(rightIdx);
+        }
+
+        if (container is null) return null;
+        if (container is Border direct && direct.Classes.Contains("check-card"))
+            return direct;
+        return container.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(b => b.Classes.Contains("check-card"));
     }
 
     private async Task PlayScoreOverlayAsync(int holdMs, CancellationToken ct)
@@ -560,6 +749,8 @@ public partial class MainWindow : Window
                 ScoreOverlayNumber.Foreground = themeBrush;
                 ScoreOverlayGlow.Stroke = themeBrush;
                 ScoreOverlayTitle.Foreground = themeBrush;
+                ScoreOverlayStamp.BorderBrush = themeBrush;
+                ScoreOverlayStampText.Foreground = themeBrush;
             }
 
             var target = _vm.Score;
@@ -573,6 +764,9 @@ public partial class MainWindow : Window
             ScoreOverlayGlow.Opacity = 0;
             ScoreOverlayGlow.RenderTransform = new ScaleTransform(0.9, 0.9);
             ScoreOverlayNumber.RenderTransform = new ScaleTransform(1.0, 1.0);
+            ScoreOverlayStampText.Text = string.IsNullOrEmpty(_vm.GradeText) ? Verdicts.GradeFor(target) : _vm.GradeText;
+            ScoreOverlayStamp.Opacity = 0;
+            ScoreOverlayStamp.RenderTransform = new ScaleTransform(2.6, 2.6);
 
             var bgFadeIn = new Animation
             {
@@ -653,6 +847,36 @@ public partial class MainWindow : Window
                 effectTasks.Add(PlayShakeAsync(ScoreOverlayShakeHost, ct));
 
             await Task.WhenAll(effectTasks);
+
+            var stampSlam = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(280),
+                Easing = new CubicEaseIn(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0.0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 2.6), new Setter(ScaleTransform.ScaleYProperty, 2.6), new Setter(OpacityProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(0.8), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.92), new Setter(ScaleTransform.ScaleYProperty, 0.92), new Setter(OpacityProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(1.0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0), new Setter(OpacityProperty, 1.0) } }
+                }
+            };
+            await stampSlam.RunAsync(ScoreOverlayStamp, ct);
+
+            ScoreOverlayShakeHost.RenderTransform = new TranslateTransform(0, 0);
+            var thud = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(140),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0.0), Setters = { new Setter(TranslateTransform.YProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(0.4), Setters = { new Setter(TranslateTransform.YProperty, 4.0) } },
+                    new KeyFrame { Cue = new Cue(1.0), Setters = { new Setter(TranslateTransform.YProperty, 0.0) } }
+                }
+            };
+            await thud.RunAsync(ScoreOverlayShakeHost, ct);
+            ScoreOverlayShakeHost.RenderTransform = new TranslateTransform(0, 0);
+
             await Task.Delay(holdMs, ct);
 
             var bgFadeOut = new Animation
@@ -706,6 +930,18 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string LocalRegion()
+    {
+        try
+        {
+            return RegionInfo.CurrentRegion.TwoLetterISORegionName.Trim().ToUpperInvariant();
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
     private async Task PlayFlagOverlayAsync(int holdMs, CancellationToken ct)
     {
         try
@@ -726,6 +962,21 @@ public partial class MainWindow : Window
                         : accentBrush);
                 FlagOverlayCard.BorderBrush = _vm.IsUnsupportedRegion ? accentBrush : FlagOverlayCard.BorderBrush;
             }
+
+            var dest = _vm.ExitCountryCode?.Trim().ToUpperInvariant() ?? "";
+            var origin = _vm.IsCountryChanged ? _vm.PreviousCountry : LocalRegion();
+            var showArc = !string.IsNullOrEmpty(origin) &&
+                          !string.IsNullOrEmpty(dest) &&
+                          !string.Equals(origin, dest, StringComparison.OrdinalIgnoreCase) &&
+                          WorldMapData.TryGetPoint(origin, out _) &&
+                          WorldMapData.TryGetPoint(dest, out _);
+
+            FlagOverlayMap.OriginIso = origin;
+            FlagOverlayMap.DestIso = dest;
+            FlagOverlayMap.ShowArc = showArc;
+            FlagOverlayMap.PinBrushKey = colorKey;
+            FlagOverlayMap.ArcProgress = 0;
+            FlagOverlayMap.PinPulse = 0;
 
             FlagOverlay.Opacity = 0;
             FlagOverlay.IsVisible = true;
@@ -804,6 +1055,34 @@ public partial class MainWindow : Window
 
             await Task.WhenAll(tasks);
 
+            if (showArc)
+            {
+                var arcSw = System.Diagnostics.Stopwatch.StartNew();
+                const double arcMs = 900.0;
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var t = Math.Min(1.0, arcSw.Elapsed.TotalMilliseconds / arcMs);
+                    var eased = t < 0.5 ? 2.0 * t * t : 1.0 - Math.Pow(-2.0 * t + 2.0, 2) / 2.0;
+                    FlagOverlayMap.ArcProgress = eased;
+                    if (t >= 1.0) break;
+                    await Task.Delay(16, ct);
+                }
+                FlagOverlayMap.ArcProgress = 1.0;
+            }
+
+            var pulseSw = System.Diagnostics.Stopwatch.StartNew();
+            const double pulseMs = 700.0;
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                var t = Math.Min(1.0, pulseSw.Elapsed.TotalMilliseconds / pulseMs);
+                FlagOverlayMap.PinPulse = t;
+                if (t >= 1.0) break;
+                await Task.Delay(16, ct);
+            }
+            FlagOverlayMap.PinPulse = 1.0;
+
             if (_vm.IsUnsupportedRegion)
                 await PlayShakeAsync(FlagOverlayShakeHost, ct);
 
@@ -829,6 +1108,132 @@ public partial class MainWindow : Window
         {
             FlagOverlay.IsVisible = false;
             FlagOverlay.Opacity = 0;
+        }
+    }
+
+    private async Task AnimateHistoryRowsAsync()
+    {
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            var max = Math.Min(15, _vm.HistoryRows.Count);
+            var targets = new List<(Control Row, HistoryRowViewModel Vm)>();
+            for (var i = 0; i < max; i++)
+            {
+                var container = HistoryList.ContainerFromIndex(i);
+                if (container is null) continue;
+                container.Opacity = 0;
+                container.RenderTransform = new TranslateTransform(-18, 0);
+                targets.Add((container, _vm.HistoryRows[i]));
+            }
+
+            var tasks = new List<Task>();
+            foreach (var (row, vm) in targets)
+            {
+                var anim = new Animation
+                {
+                    Duration = TimeSpan.FromMilliseconds(280),
+                    Easing = new CubicEaseOut(),
+                    FillMode = FillMode.Forward,
+                    Children =
+                    {
+                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0.0), new Setter(TranslateTransform.XProperty, -18.0) } },
+                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1.0), new Setter(TranslateTransform.XProperty, 0.0) } }
+                    }
+                };
+                tasks.Add(anim.RunAsync(row, CancellationToken.None));
+
+                if (vm.IsCountryChange)
+                {
+                    var captured = row;
+                    tasks.Add(Task.Run(async () =>
+                    {
+                        await Task.Delay(150);
+                        await Dispatcher.UIThread.InvokeAsync(async () =>
+                        {
+                            var flagBorder = captured.GetVisualDescendants()
+                                .OfType<Border>()
+                                .FirstOrDefault(b => b.Classes.Contains("history-flag"));
+                            if (flagBorder is null) return;
+                            flagBorder.RenderTransform = new ScaleTransform(1.0, 1.0);
+                            var flash = new Animation
+                            {
+                                Duration = TimeSpan.FromMilliseconds(360),
+                                FillMode = FillMode.Forward,
+                                Children =
+                                {
+                                    new KeyFrame { Cue = new Cue(0.0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0) } },
+                                    new KeyFrame { Cue = new Cue(0.5), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.4), new Setter(ScaleTransform.ScaleYProperty, 1.4) } },
+                                    new KeyFrame { Cue = new Cue(1.0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0) } }
+                                }
+                            };
+                            await flash.RunAsync(flagBorder, CancellationToken.None);
+                            flagBorder.RenderTransform = new ScaleTransform(1.0, 1.0);
+                        });
+                    }));
+                }
+
+                await Task.Delay(45);
+            }
+
+            await Task.WhenAll(tasks);
+            foreach (var (row, _) in targets)
+            {
+                row.Opacity = 1.0;
+                row.RenderTransform = null;
+            }
+        }
+        catch
+        {
+            // 忽略切页动画异常
+        }
+    }
+
+    private async Task AnimatePassportStampsAsync()
+    {
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            var max = Math.Min(24, _vm.PassportStamps.Count);
+            var targets = new List<Control>();
+            for (var i = 0; i < max; i++)
+            {
+                var container = PassportList.ContainerFromIndex(i);
+                if (container is null) continue;
+                container.RenderTransformOrigin = RelativePoint.Center;
+                container.Opacity = 0;
+                container.RenderTransform = new ScaleTransform(1.6, 1.6);
+                targets.Add(container);
+            }
+
+            var tasks = new List<Task>();
+            foreach (var stamp in targets)
+            {
+                var anim = new Animation
+                {
+                    Duration = TimeSpan.FromMilliseconds(260),
+                    Easing = new CubicEaseIn(),
+                    FillMode = FillMode.Forward,
+                    Children =
+                    {
+                        new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.6), new Setter(ScaleTransform.ScaleYProperty, 1.6), new Setter(OpacityProperty, 0.0) } },
+                        new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0), new Setter(OpacityProperty, 1.0) } }
+                    }
+                };
+                tasks.Add(anim.RunAsync(stamp, CancellationToken.None));
+                await Task.Delay(60);
+            }
+
+            await Task.WhenAll(tasks);
+            foreach (var stamp in targets)
+            {
+                stamp.Opacity = 1.0;
+                stamp.RenderTransform = null;
+            }
+        }
+        catch
+        {
+            // 忽略切页动画异常
         }
     }
 

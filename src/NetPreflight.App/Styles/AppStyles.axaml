@@ -19,23 +19,50 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
 
-    <!-- 卡片进入动画（Pending/Running -> Done） -->
+    <!-- 卡片进入动画（翻牌动画在后台代码控制 RenderTransform，这里仅保留透明度过渡） -->
     <Style Selector="Border.check-card.anim-on">
         <Setter Property="Opacity" Value="0.88" />
-        <Setter Property="RenderTransform" Value="translateY(6px)" />
         <Setter Property="Transitions">
             <Transitions>
                 <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
-                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" />
             </Transitions>
         </Setter>
     </Style>
     <Style Selector="Border.check-card.anim-on.done">
         <Setter Property="Opacity" Value="1.0" />
-        <Setter Property="RenderTransform" Value="translateY(0px)" />
     </Style>
     <Style Selector="Border.check-card.ignored">
         <Setter Property="Opacity" Value="0.72" />
+    </Style>
+
+    <!-- 主题皮肤卡片光晕 / 边角风格 -->
+    <Style Selector=":is(Window).skin-cyber Border.card">
+        <Setter Property="BoxShadow" Value="0 0 14 0 #4000E5FF" />
+    </Style>
+    <Style Selector=":is(Window).skin-terminal Border.card">
+        <Setter Property="BoxShadow" Value="0 0 10 0 #2633FF33" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <!-- 节点护照邮戳 -->
+    <Style Selector="Border.stamp">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+    <Style Selector="Border.stamp.restricted">
+        <Setter Property="BorderBrush" Value="{DynamicResource FailBrush}" />
+        <Setter Property="Background" Value="{DynamicResource FailSoft}" />
+    </Style>
+    <Style Selector="Border.stamp-inner">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Border.stamp-inner.restricted">
+        <Setter Property="BorderBrush" Value="{DynamicResource FailBrush}" />
     </Style>
 
     <!-- 状态徽章弹出缩放 -->

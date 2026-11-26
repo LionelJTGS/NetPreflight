@@ -32,5 +32,12 @@ public class ConfigTests
         Assert.Equal(5, cfg.MonitorIntervalMin);
         Assert.NotNull(cfg.IgnoredChecks);
         Assert.Empty(cfg.IgnoredChecks);
+        Assert.Equal("system", cfg.Theme);
+
+        var custom = ConfigStore.ParseJson("""{"theme":"Cyber"}""");
+        Assert.Equal("cyber", custom.Theme);
+
+        var fallback = ConfigStore.ParseJson("""{"theme":"FOO"}""");
+        Assert.Equal("system", fallback.Theme);
     }
 }

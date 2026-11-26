@@ -29,6 +29,7 @@ public sealed class AppConfig
     public List<string>? IgnoredChecks { get; set; } = [];
     public bool? EnableMonitor { get; set; } = true;
     public int? MonitorIntervalMin { get; set; } = 5;
+    public string? Theme { get; set; } = "system";
 
     public static AppConfig CreateDefault() => new();
 
@@ -61,6 +62,8 @@ public sealed class AppConfig
             .ToList() ?? [];
         EnableMonitor ??= true;
         MonitorIntervalMin = MonitorIntervalMin is >= 1 ? MonitorIntervalMin : 5;
+        var normTheme = Theme?.Trim().ToLowerInvariant();
+        Theme = normTheme is "system" or "light" or "dark" or "cyber" or "terminal" ? normTheme : "system";
         return this;
     }
 

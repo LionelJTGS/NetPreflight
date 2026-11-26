@@ -54,6 +54,9 @@ public static class Verdicts
         return Math.Max(score, 90);
     }
 
+    public static string GradeFor(int score) =>
+        score >= 95 ? "S" : score >= 85 ? "A" : score >= 70 ? "B" : score >= 60 ? "C" : "D";
+
     public static string? NormalizeProxyServer(string? proxyServer)
     {
         if (string.IsNullOrWhiteSpace(proxyServer)) return null;

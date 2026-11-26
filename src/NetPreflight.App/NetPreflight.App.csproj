@@ -11,6 +11,7 @@
     <AvaloniaResource Include="..\..\assets\app.ico" Link="Assets\app.ico" />
     <AvaloniaResource Include="..\..\assets\icon.png" Link="Assets\icon.png" />
     <AvaloniaResource Include="Assets\Flags\**" />
+    <AvaloniaResource Include="Assets\Map\**" />
   </ItemGroup>
 
   <ItemGroup>

@@ -35,7 +35,7 @@
 - **Claude 桌面版 (`desktop`，默认)**：桌面版基于 Electron / Chromium，**跟随系统代理**（或 TUN），忽略 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量；内嵌 Chromium 还会暴露时区、语言和 WebRTC。Windows 上自动探测安装路径 / StartApps AUMID / 开始菜单快捷方式；macOS 上自动探测 `/Applications/Claude.app` 与 `~/Applications/Claude.app`。若检测到桌面版已在运行，会弹窗询问是**重启以应用当前网络环境**还是仅切换窗口。
 - **Claude Code (`code`)**：命令行客户端默认**忽略系统代理**，只读取 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量；当系统代理已开启且 `injectSystemProxy` 为 `true` 时，工具会在检测与启动终端时自动注入环境变量。
 - 在右上角分段切换开关选择启动目标，会自动保存状态并按新目标的代理规则重新检测。
-- **IP 历史、健康分与系统托盘**：支持 10 项并发极速自检、0–100 环境健康评分与较上次对比、警告/失败项即时修复建议（支持一键打开系统时间/区域设置或配置文件）、单条 `Warn` 风险忽略、相邻同 IP/同国家历史自动合并时间线，以及系统托盘定时后台监测（当出口 IP/国家切换、切换至不支持地区或断网时在右下角弹出轻量提醒）；每次检测都会弹出出口国家国旗特效，检测完成后会弹出健康分滚动特效，可通过 `enableAnimations: false` 关闭。
+- **IP 历史、健康分与系统托盘**：支持 10 项并发极速自检、0–100 环境健康评分与较上次对比、警告/失败项即时修复建议（支持一键打开系统时间/区域设置或配置文件）、单条 `Warn` 风险忽略、相邻同 IP/同国家历史自动合并时间线，以及系统托盘定时后台监测（当出口 IP/国家切换、切换至不支持地区或断网时在右下角弹出轻量提醒）；每次检测都会弹出出口国家国旗与世界地图飞线特效、检测中雷达扫描、卡片翻牌揭晓，检测完成后弹出健康分滚动与 S/A/B/C/D 等级盖章特效，支持切换时间线入场动画、「节点护照」集章标签页、4 种内置皮肤 + 跟随系统（右上角调色板按钮）以及托盘图标随健康分变色/异常闪烁，均可通过 `enableAnimations: false` 关闭动画。
 
 ## 10 项自检说明
 
@@ -79,6 +79,7 @@
 | `ignoredChecks` | `[]` | 已知风险并忽略的检查项 ID 列表（仅限 `Warn` 警告项，`Fail` 不可忽略） |
 | `enableMonitor` | `true` | 是否开启后台轻量出口监测，异常或换节点时桌面弹窗提醒 |
 | `monitorIntervalMin` | `5` | 后台监测探测间隔（分钟，最小 `1` 分钟） |
+| `theme` | `"system"` | 界面皮肤：`system` / `light` / `dark` / `cyber`（赛博朋克）/ `terminal`（复古终端） |
 
 ## 隐私与第三方服务 / 资源
 
@@ -87,7 +88,7 @@
 - `ip-api.com`（**免费接口仅限非商业用途**）
 - `api.ipapi.is`、`proxycheck.io`
 - `stun.l.google.com:19302`、`stun.cloudflare.com:3478`
-- 国旗图片来自 `flagcdn.com`（Flagpedia），国旗图案属公有领域（已预打包进应用资源，运行无需联网下载）。
+- 国旗图片来自 `flagcdn.com`（Flagpedia），世界地图矢量轮廓来自 [Natural Earth](https://www.naturalearthdata.com/)，均属公有领域（已预打包进应用资源，运行无需联网下载）。
 
 ## 从源码构建与发布
 

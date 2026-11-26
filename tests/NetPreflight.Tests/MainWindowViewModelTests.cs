@@ -177,7 +177,30 @@ public class MainWindowViewModelTests
         Assert.Equal(74, vm.Score);
         Assert.Equal("74", vm.ScoreText);
         Assert.Equal("较上次 -6", vm.ScoreDeltaText);
+        Assert.Equal("B", vm.GradeText);
+        Assert.Equal("评级 B", vm.GradeLabel);
+        Assert.True(vm.HasGrade);
         Assert.True(vm.IsOverallYellow);
         Assert.False(vm.IsScanning);
+    }
+
+    [Fact]
+    public void LoadPassport_PopulatesStampsAndMarksRestricted()
+    {
+        var vm = new MainWindowViewModel();
+        var t1 = new DateTimeOffset(2026, 11, 20, 8, 0, 0, TimeSpan.Zero);
+        var entries = new[]
+        {
+            new NetPreflight.Core.Storage.HistoryEntry(t1.ToString("o"), "1.1.1.1", "US", "AS100"),
+            new NetPreflight.Core.Storage.HistoryEntry(t1.AddHours(1).ToString("o"), "2.2.2.2", "CN", "AS200")
+        };
+
+        vm.LoadPassport(entries, ["CN"], cc => cc, _ => null);
+
+        Assert.False(vm.IsPassportEmpty);
+        Assert.Equal(2, vm.PassportStamps.Count);
+        var cn = vm.PassportStamps.First(x => x.CountryCode == "CN");
+        Assert.True(cn.IsRestricted);
+        Assert.Equal("受限地区", cn.StampLabel);
     }
 }

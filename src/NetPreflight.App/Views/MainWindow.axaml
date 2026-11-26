@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:NetPreflight.App.ViewModels"
+        xmlns:controls="using:NetPreflight.App.Controls"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="NetPreflight.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -65,6 +66,20 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 主题皮肤切换 -->
+                    <Button x:Name="SkinBtn" Classes="icon" ToolTip.Tip="切换皮肤">
+                        <mi:MaterialIcon Kind="PaletteOutline" Width="19" Height="19" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="跟随系统" Tag="system" Click="OnSkinMenuClick" />
+                                <MenuItem Header="浅色" Tag="light" Click="OnSkinMenuClick" />
+                                <MenuItem Header="深色" Tag="dark" Click="OnSkinMenuClick" />
+                                <MenuItem Header="赛博朋克" Tag="cyber" Click="OnSkinMenuClick" />
+                                <MenuItem Header="复古终端" Tag="terminal" Click="OnSkinMenuClick" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+
                     <Button x:Name="ConfigBtn" Classes="icon" ToolTip.Tip="打开配置文件">
                         <mi:MaterialIcon Kind="CogOutline" Width="19" Height="19" />
                     </Button>
@@ -85,8 +100,12 @@
                             <Border x:Name="OverallBanner" Classes="card" RenderTransformOrigin="50%,50%">
                                 <StackPanel Spacing="12">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <!-- 左侧健康分圆环 + 脉冲环 -->
+                                        <!-- 左侧雷达扫描（检测中） / 健康分圆环（完成） -->
                                         <Grid x:Name="ScoreRing" Grid.Column="0" Width="84" Height="84" Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <controls:RadarView x:Name="HeroRadar"
+                                                                Width="82" Height="82"
+                                                                IsSweeping="{Binding IsOverallRunning}"
+                                                                IsVisible="{Binding IsOverallRunning}" />
                                             <Ellipse x:Name="HeroPulseRing"
                                                      Width="84" Height="84"
                                                      StrokeThickness="3"
@@ -101,7 +120,8 @@
                                                      StrokeThickness="7"
                                                      Stroke="{DynamicResource CardBorder}"
                                                      HorizontalAlignment="Center"
-                                                     VerticalAlignment="Center" />
+                                                     VerticalAlignment="Center"
+                                                     IsVisible="{Binding !IsOverallRunning}" />
                                             <Arc x:Name="ScoreArc"
                                                  Width="76" Height="76"
                                                  StrokeThickness="7"
@@ -111,13 +131,14 @@
                                                  HorizontalAlignment="Center"
                                                  VerticalAlignment="Center"
                                                  RenderTransformOrigin="50%,50%"
+                                                 IsVisible="{Binding !IsOverallRunning}"
                                                  Classes="score-arc"
-                                                 Classes.spin="{Binding IsOverallRunning}"
                                                  Classes.running="{Binding IsOverallRunning}"
                                                  Classes.pass="{Binding IsOverallGreen}"
                                                  Classes.warn="{Binding IsOverallYellow}"
                                                  Classes.fail="{Binding IsOverallRed}" />
-                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-2">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-2"
+                                                        IsVisible="{Binding !IsOverallRunning}">
                                                 <TextBlock x:Name="ScoreTextBlock"
                                                            Text="{Binding ScoreText}"
                                                            FontSize="22" FontWeight="Bold"
@@ -146,6 +167,20 @@
                                                            Classes.pass="{Binding IsOverallGreen}"
                                                            Classes.warn="{Binding IsOverallYellow}"
                                                            Classes.fail="{Binding IsOverallRed}" />
+                                                <Border CornerRadius="6" Padding="8,1"
+                                                        VerticalAlignment="Center"
+                                                        IsVisible="{Binding HasGrade}"
+                                                        Classes="status-bg"
+                                                        Classes.pass="{Binding IsOverallGreen}"
+                                                        Classes.warn="{Binding IsOverallYellow}"
+                                                        Classes.fail="{Binding IsOverallRed}">
+                                                    <TextBlock Text="{Binding GradeLabel}"
+                                                               FontSize="12" FontWeight="Bold"
+                                                               Classes="status-fg"
+                                                               Classes.pass="{Binding IsOverallGreen}"
+                                                               Classes.warn="{Binding IsOverallYellow}"
+                                                               Classes.fail="{Binding IsOverallRed}" />
+                                                </Border>
                                                 <Border Background="{DynamicResource SubtleSurface}"
                                                         CornerRadius="999" Padding="9,3"
                                                         VerticalAlignment="Center"
@@ -525,7 +560,9 @@
                                                                 <Border Background="{DynamicResource SubtleSurface}"
                                                                         CornerRadius="5" Padding="7,2">
                                                                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                                        <Border Width="18" Height="12" CornerRadius="2" ClipToBounds="True"
+                                                                        <Border Classes="history-flag"
+                                                                                Width="18" Height="12" CornerRadius="2" ClipToBounds="True"
+                                                                                RenderTransformOrigin="50%,50%"
                                                                                 BorderBrush="{DynamicResource CardBorder}"
                                                                                 BorderThickness="1"
                                                                                 IsVisible="{Binding HasFlag}">
@@ -553,6 +590,87 @@
                                                     </Grid>
                                                 </Border>
                                             </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- 标签页 3：节点护照 -->
+                <TabItem Header="节点护照">
+                    <Grid RowDefinitions="Auto,*" Margin="0,6,0,12">
+                        <Border Grid.Row="0" Classes="card" Margin="0,0,0,12">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentSoft}">
+                                    <mi:MaterialIcon Kind="Passport" Width="22" Height="22"
+                                                     Foreground="{DynamicResource Accent}"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock Text="节点护照" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text="{Binding PassportSummaryText}" FontSize="13"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsPassportEmpty}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                                <mi:MaterialIcon Kind="Passport" Width="46" Height="46"
+                                                 Foreground="{DynamicResource SkipBrush}" />
+                                <TextBlock Text="暂无入境记录，完成一次检测后自动盖章"
+                                           FontSize="14" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1" Classes="card" Padding="12" IsVisible="{Binding !IsPassportEmpty}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="PassportList" ItemsSource="{Binding PassportStamps}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PassportStampViewModel">
+                                            <Border Width="176" Margin="10" Padding="12"
+                                                    RenderTransformOrigin="50%,50%"
+                                                    RenderTransform="{Binding StampTransform}"
+                                                    Classes="stamp"
+                                                    Classes.restricted="{Binding IsRestricted}">
+                                                <Border Classes="stamp-inner"
+                                                        Classes.restricted="{Binding IsRestricted}">
+                                                    <StackPanel HorizontalAlignment="Center" Spacing="5">
+                                                        <Border Width="56" Height="37" CornerRadius="4" ClipToBounds="True"
+                                                                BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
+                                                                IsVisible="{Binding HasFlag}" HorizontalAlignment="Center">
+                                                            <Image Source="{Binding Flag}" Stretch="UniformToFill" />
+                                                        </Border>
+                                                        <TextBlock Text="{Binding CountryName}" FontSize="14" FontWeight="SemiBold"
+                                                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                                        <TextBlock FontSize="11" HorizontalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextSecondary}">
+                                                            <Run Text="{Binding CountryCode}" />
+                                                            <Run Text=" · " />
+                                                            <Run Text="{Binding VisitsText}" />
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding FirstSeenText}" FontSize="11"
+                                                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                                                        <Border CornerRadius="999" Padding="8,2" HorizontalAlignment="Center"
+                                                                Classes="status-bg"
+                                                                Classes.pass="{Binding !IsRestricted}"
+                                                                Classes.fail="{Binding IsRestricted}">
+                                                            <TextBlock Text="{Binding StampLabel}" FontSize="11" FontWeight="SemiBold"
+                                                                       Classes="status-fg"
+                                                                       Classes.pass="{Binding !IsRestricted}"
+                                                                       Classes.fail="{Binding IsRestricted}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
@@ -618,6 +736,9 @@
             </Border>
         </Grid>
 
+        <!-- 扫描线特效层（赛博朋克/复古终端皮肤启用） -->
+        <controls:ScanlineView x:Name="ScanlineOverlay" IsVisible="False" Opacity="0.06" />
+
         <!-- 4. 国旗弹出特效全屏浮层（不拦截点击，仅视觉反馈） -->
         <Grid x:Name="FlagOverlay"
               Background="#66000000"
@@ -638,13 +759,15 @@
                 <Border x:Name="FlagOverlayCard"
                         Classes="card"
                         Padding="28,24"
-                        MinWidth="340"
+                        MinWidth="420"
                         CornerRadius="16"
                         BoxShadow="0 12 36 0 #40000000"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         RenderTransformOrigin="50%,50%">
                     <StackPanel Spacing="14" HorizontalAlignment="Center">
+                        <controls:WorldMapView x:Name="FlagOverlayMap" Width="380" Height="153" HorizontalAlignment="Center" />
+
                         <!-- 单一国旗展示 -->
                         <Border x:Name="FlagSingleBox"
                                 Width="160" Height="107" CornerRadius="8"
@@ -716,6 +839,14 @@
                                 <TextBlock Text="健康分" FontSize="13" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
+                            <Border x:Name="ScoreOverlayStampHost" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Margin="0,-14,-34,0" RenderTransform="rotate(-14deg)">
+                                <Border x:Name="ScoreOverlayStamp" Width="66" Height="66" CornerRadius="33" BorderThickness="4"
+                                        Opacity="0" RenderTransformOrigin="50%,50%" Background="{DynamicResource CardBackground}">
+                                    <TextBlock x:Name="ScoreOverlayStampText" Text="S" FontSize="34" FontWeight="Black"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </Border>
                         </Grid>
                         <TextBlock x:Name="ScoreOverlayTitle" Text="{Binding OverallText}" FontSize="19" FontWeight="SemiBold"
                                    HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />

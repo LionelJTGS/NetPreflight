@@ -311,4 +311,21 @@ public class VerdictsTests
             .Select(i => CheckResult.Create($"f{i}", "n", CheckStatus.Fail, "fail"));
         Assert.Equal(0, Verdicts.ComputeScore(fiveFails));
     }
+
+    // 15. Score GradeFor mapping (10 cases)
+    [Theory]
+    [InlineData(100, "S")]
+    [InlineData(95, "S")]
+    [InlineData(94, "A")]
+    [InlineData(85, "A")]
+    [InlineData(84, "B")]
+    [InlineData(70, "B")]
+    [InlineData(69, "C")]
+    [InlineData(60, "C")]
+    [InlineData(59, "D")]
+    [InlineData(0, "D")]
+    public void GradeFor_ReturnsExpectedGrade(int score, string expected)
+    {
+        Assert.Equal(expected, Verdicts.GradeFor(score));
+    }
 }
