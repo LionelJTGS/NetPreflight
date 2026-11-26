@@ -6,6 +6,8 @@
 
 ## 下载与安装
 
+下载地址：https://github.com/LionelJTGS/NetPreflight/releases
+
 可在 GitHub Releases 页面下载对应平台的构建产物（无代码签名证书，首次运行按下方系统提示放行即可）：
 
 ### Windows (`win-x64`)
