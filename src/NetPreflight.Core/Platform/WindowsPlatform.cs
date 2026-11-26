@@ -445,4 +445,25 @@ public sealed partial class WindowsPlatform : IPlatform
             // 忽略打开失败
         }
     }
+
+    public bool OpenSystemSettings(AdviceAction action)
+    {
+        var uri = action switch
+        {
+            AdviceAction.OpenTimeSettings => "ms-settings:dateandtime",
+            AdviceAction.OpenRegionSettings => "ms-settings:regionformatting",
+            _ => null
+        };
+        if (string.IsNullOrEmpty(uri)) return false;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 }

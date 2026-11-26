@@ -249,6 +249,29 @@ public sealed partial class MacPlatform : IPlatform
         }
     }
 
+    public bool OpenSystemSettings(AdviceAction action)
+    {
+        var target = action switch
+        {
+            AdviceAction.OpenTimeSettings => "x-apple.systempreferences:com.apple.Date-Time-Settings.extension",
+            AdviceAction.OpenRegionSettings => "x-apple.systempreferences:com.apple.Localization-Settings.extension",
+            _ => null
+        };
+        if (string.IsNullOrEmpty(target)) return false;
+
+        try
+        {
+            var psi = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false, CreateNoWindow = true };
+            psi.ArgumentList.Add(target);
+            Process.Start(psi);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static string EscapeSingleQuote(string value) =>
         "'" + value.Replace("'", "'\\''") + "'";
 

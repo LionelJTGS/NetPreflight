@@ -34,6 +34,9 @@
         <Setter Property="Opacity" Value="1.0" />
         <Setter Property="RenderTransform" Value="translateY(0px)" />
     </Style>
+    <Style Selector="Border.check-card.ignored">
+        <Setter Property="Opacity" Value="0.72" />
+    </Style>
 
     <!-- 状态徽章弹出缩放 -->
     <Style Selector="Border.badge">
@@ -75,7 +78,7 @@
     <Style Selector="Border.status-bg.fail">
         <Setter Property="Background" Value="{DynamicResource FailSoft}" />
     </Style>
-    <Style Selector="Border.status-bg.skip, Border.status-bg.pending">
+    <Style Selector="Border.status-bg.skip, Border.status-bg.pending, Border.status-bg.ignored">
         <Setter Property="Background" Value="{DynamicResource SkipSoft}" />
     </Style>
     <Style Selector="Border.status-bg.running">
@@ -91,7 +94,7 @@
     <Style Selector="TextBlock.status-fg.fail">
         <Setter Property="Foreground" Value="{DynamicResource FailBrush}" />
     </Style>
-    <Style Selector="TextBlock.status-fg.skip, TextBlock.status-fg.pending">
+    <Style Selector="TextBlock.status-fg.skip, TextBlock.status-fg.pending, TextBlock.status-fg.ignored">
         <Setter Property="Foreground" Value="{DynamicResource SkipBrush}" />
     </Style>
     <Style Selector="TextBlock.status-fg.running">
@@ -107,11 +110,83 @@
     <Style Selector="mi|MaterialIcon.status-fg.fail">
         <Setter Property="Foreground" Value="{DynamicResource FailBrush}" />
     </Style>
-    <Style Selector="mi|MaterialIcon.status-fg.skip, mi|MaterialIcon.status-fg.pending">
+    <Style Selector="mi|MaterialIcon.status-fg.skip, mi|MaterialIcon.status-fg.pending, mi|MaterialIcon.status-fg.ignored">
         <Setter Property="Foreground" Value="{DynamicResource SkipBrush}" />
     </Style>
     <Style Selector="mi|MaterialIcon.status-fg.running">
         <Setter Property="Foreground" Value="{DynamicResource RunningBrush}" />
+    </Style>
+
+    <!-- 建议条 -->
+    <Style Selector="Border.advice-box">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="Border.advice-box.warn">
+        <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <Style Selector="Border.advice-box.fail">
+        <Setter Property="Background" Value="{DynamicResource FailSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FailBrush}" />
+    </Style>
+
+    <!-- 健康分圆环 -->
+    <Style Selector="Arc.score-arc">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="SweepAngle" Duration="0:0:0.65" Easing="CubicEaseOut" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Arc.score-arc.running">
+        <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Arc.score-arc.pass">
+        <Setter Property="Stroke" Value="{DynamicResource PassBrush}" />
+    </Style>
+    <Style Selector="Arc.score-arc.warn">
+        <Setter Property="Stroke" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <Style Selector="Arc.score-arc.fail">
+        <Setter Property="Stroke" Value="{DynamicResource FailBrush}" />
+    </Style>
+    <Style Selector="Arc.score-arc.spin">
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <RotateTransform />
+            </Setter.Value>
+        </Setter>
+        <Style.Animations>
+            <Animation Duration="0:0:1.1" IterationCount="INFINITE">
+                <KeyFrame Cue="0%">
+                    <Setter Property="RotateTransform.Angle" Value="0" />
+                </KeyFrame>
+                <KeyFrame Cue="100%">
+                    <Setter Property="RotateTransform.Angle" Value="360" />
+                </KeyFrame>
+            </Animation>
+        </Style.Animations>
+    </Style>
+
+    <!-- 后台监测胶囊按钮 -->
+    <Style Selector="Button.monitor-pill">
+        <Setter Property="Background" Value="{DynamicResource SubtleSurface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="11,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.monitor-pill.active">
+        <Setter Property="Background" Value="{DynamicResource PassSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+    </Style>
+    <Style Selector="Button.monitor-pill:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
 
     <!-- 底部主按钮 / 次按钮 / 图标按钮 -->

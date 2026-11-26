@@ -23,7 +23,8 @@ public sealed record MainWindowOptions(
     bool SkipAutoStart = false,
     string? StartTab = null,
     string? DemoFlag = null,
-    string? DemoPrev = null);
+    string? DemoPrev = null,
+    string? DemoToast = null);
 
 public partial class MainWindow : Window
 {
@@ -34,6 +35,7 @@ public partial class MainWindow : Window
     private readonly AppPaths _paths;
     private readonly PreflightRunner _runner;
     private readonly MainWindowOptions _options;
+    private readonly MonitorService _monitor;
 
     private AppConfig _cfg;
     private LaunchTarget _target;
@@ -44,7 +46,10 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _checkCts;
     private CancellationTokenSource? _animCts;
     private DispatcherTimer? _countdownTimer;
+    private ToastWindow? _activeToast;
     private int _countdownLeft;
+
+    public event Action<string>? TrayTooltipChanged;
 
     public MainWindow() : this(new MainWindowOptions(SkipAutoStart: SkipAutoStartForTests))
     {
@@ -61,6 +66,7 @@ public partial class MainWindow : Window
         _options = options;
         _vm = new MainWindowViewModel();
         _vm.SetCopyItemHandler(CopyTextToClipboard);
+        _vm.SetActionHandlers(OnIgnoreToggled, OnAdviceAction);
         DataContext = _vm;
 
         _platform = PlatformFactory.CreateDefault();
@@ -72,8 +78,18 @@ public partial class MainWindow : Window
         _target = ResolveInitialTarget(_cfg, state);
         _vm.WorkDir = ResolveInitialWorkDir(_cfg, state);
         _vm.SyncTarget(_target);
+        _vm.IsMonitorEnabled = _cfg.EnableMonitor ?? true;
+        _vm.MonitorIntervalMin = _cfg.MonitorIntervalMin ?? 5;
         TargetDesktopBtn.IsChecked = _target == LaunchTarget.Desktop;
         TargetCodeBtn.IsChecked = _target == LaunchTarget.Code;
+
+        _monitor = new MonitorService(_paths, () => (_cfg, _runner.GetProxyInfo(_cfg, _target).Effective));
+        _monitor.StateChanged += () => Dispatcher.UIThread.Post(SyncMonitorUiState);
+        _monitor.AlertTriggered += alert => Dispatcher.UIThread.Post(() =>
+        {
+            RefreshHistoryView();
+            ShowToastAlert(alert);
+        });
 
         RefreshHistoryView();
 
@@ -154,9 +170,17 @@ public partial class MainWindow : Window
         CopyBtn.Click += async (_, _) =>
         {
             var items = _vm.Items.Where(x => x.Result is not null).Select(x => x.Result!);
-            var report = Report.Format(items, _overall);
+            var report = Report.Format(items, _overall, _cfg.IgnoredChecks);
             await CopyTextToClipboardAsync(report);
             _vm.CountdownText = "已复制报告到剪贴板";
+        };
+
+        MonitorPill.Click += (_, _) =>
+        {
+            var next = !(_cfg.EnableMonitor ?? true);
+            _cfg.EnableMonitor = next;
+            ConfigStore.Save(_paths, _cfg);
+            _monitor.Configure(next, _cfg.MonitorIntervalMin ?? 5);
         };
 
         ConfigBtn.Click += (_, _) =>
@@ -198,6 +222,11 @@ public partial class MainWindow : Window
                 _vm.ConfigureDemoOverlay(_options.DemoFlag, _options.DemoPrev);
                 await PlayFlagOverlayAsync(holdMs: 1800, CancellationToken.None);
             }
+            else if (!string.IsNullOrWhiteSpace(_options.DemoToast))
+            {
+                _vm.ConfigureDemoOverlay("JP", "US");
+                ShowDemoToast(_options.DemoToast);
+            }
             else if (!_options.SkipAutoStart)
             {
                 await StartChecksAsync();
@@ -206,12 +235,112 @@ public partial class MainWindow : Window
 
         Closing += (_, _) =>
         {
+            _monitor.Dispose();
+            _activeToast?.Close();
+            _activeToast = null;
             CancelChecks();
             CancelAnimations();
             StopCountdown();
             var targetStr = _target == LaunchTarget.Code ? "code" : "desktop";
             StateStore.SaveMerge(_paths, workDir: _vm.WorkDir?.Trim(), launchTarget: targetStr);
         };
+    }
+
+    private void SyncMonitorUiState()
+    {
+        _vm.IsMonitorEnabled = _monitor.IsEnabled;
+        _vm.MonitorIntervalMin = _monitor.IntervalMinutes;
+        _vm.MonitorLastProbeText = _monitor.LastProbeText;
+        _vm.MonitorStatusText = _monitor.StatusSummary;
+        TrayTooltipChanged?.Invoke($"AI 网络环境自检 · {_monitor.StatusSummary}");
+    }
+
+    private void OnIgnoreToggled(string checkId, bool ignored)
+    {
+        var list = _cfg.IgnoredChecks?.ToList() ?? [];
+        if (ignored)
+        {
+            if (!list.Any(x => string.Equals(x, checkId, StringComparison.OrdinalIgnoreCase)))
+                list.Add(checkId);
+        }
+        else
+        {
+            list.RemoveAll(x => string.Equals(x, checkId, StringComparison.OrdinalIgnoreCase));
+        }
+
+        _cfg.IgnoredChecks = list;
+        ConfigStore.Save(_paths, _cfg);
+        _overall = _vm.RecomputeOverall(list);
+    }
+
+    private void OnAdviceAction(AdviceAction action)
+    {
+        if (action == AdviceAction.OpenConfig)
+        {
+            _cfg = ConfigStore.Load(_paths);
+            _platform.OpenFile(_paths.ConfigPath);
+            return;
+        }
+
+        _platform.OpenSystemSettings(action);
+    }
+
+    private void ShowToastAlert(MonitorAlert alert, int autoCloseSec = 8)
+    {
+        try
+        {
+            _activeToast?.Close();
+            var toast = new ToastWindow();
+            toast.Configure(alert, () =>
+            {
+                RestoreFromTray();
+                MainTabs.SelectedIndex = 0;
+                RefreshHistoryView();
+            }, autoCloseSec);
+            toast.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_activeToast, toast))
+                    _activeToast = null;
+            };
+            _activeToast = toast;
+            toast.Show();
+        }
+        catch (Exception ex)
+        {
+            _paths.WriteLog($"显示监测弹窗失败：{ex.Message}");
+        }
+    }
+
+    private void ShowDemoToast(string kind)
+    {
+        var alert = kind.Trim().ToLowerInvariant() switch
+        {
+            "ip" => new MonitorAlert(
+                MonitorAlertKind.IpChanged,
+                "出口 IP 已变更",
+                "出口 IP 由 162.218.65.161 变更为 104.28.14.92（US）。",
+                "US", "US", "162.218.65.161", "104.28.14.92",
+                IsSevere: false),
+            "lost" => new MonitorAlert(
+                MonitorAlertKind.ConnectionLost,
+                "网络连接中断",
+                "后台监测检测到 Claude 服务当前不可达，请检查代理或节点连接。",
+                "US", null, "162.218.65.161", null,
+                IsSevere: true),
+            "unsupported" => new MonitorAlert(
+                MonitorAlertKind.UnsupportedCountry,
+                "出口切换至不支持地区",
+                "当前出口已变为 CN（114.114.114.114），该地区暂不受 Claude 支持，请立即切换节点。",
+                "US", "CN", "162.218.65.161", "114.114.114.114",
+                IsSevere: true),
+            _ => new MonitorAlert(
+                MonitorAlertKind.CountryChanged,
+                "出口国家已切换",
+                "节点出口由 美国 (US) 切换为 日本 (JP) · IP 103.21.244.18。",
+                "US", "JP", "162.218.65.161", "103.21.244.18",
+                IsSevere: false)
+        };
+        ShowToastAlert(alert, autoCloseSec: 25);
     }
 
     private async void OnTargetRadioChanged(object? sender, RoutedEventArgs e)
@@ -310,14 +439,21 @@ public partial class MainWindow : Window
         _checkCts = cts;
         _autoCancelled = false;
 
-        // RunAsync 会追加新记录，所以必须先读取上次历史出口
+        // RunAsync 会追加新记录，所以必须先读取上次历史出口与评分
         var histBefore = HistoryStore.Load(_paths);
         var lastEntry = histBefore.Count > 0 ? histBefore[^1] : null;
         var prevIp = lastEntry?.Ip ?? "";
         var prevCountry = lastEntry?.Country ?? "";
+        var stateBefore = StateStore.Load(_paths);
         var enableAnim = _cfg.EnableAnimations ?? true;
 
-        _vm.ResetForRun(prevIp, prevCountry, _cfg.UnsupportedCountries, enableAnim);
+        _vm.ResetForRun(
+            prevIp,
+            prevCountry,
+            _cfg.UnsupportedCountries,
+            enableAnim,
+            _cfg.IgnoredChecks,
+            stateBefore.LastScore);
 
         var targetSnapshot = _target;
         var cfgSnapshot = _cfg;
@@ -349,9 +485,14 @@ public partial class MainWindow : Window
 
             if (cts.IsCancellationRequested) return;
 
-            _overall = Verdicts.GetOverall(list);
-            _vm.FinishRun(_overall);
+            _overall = Verdicts.GetOverall(list, cfgSnapshot.IgnoredChecks);
+            _vm.FinishRun(_overall, stateBefore.LastScore);
+            StateStore.SaveMerge(_paths, lastScore: _vm.Score);
             RefreshHistoryView();
+
+            _monitor.SetBaseline(_vm.ExitIp == "—" ? null : _vm.ExitIp, _vm.ExitCountryCode);
+            if (!_options.SkipAutoStart)
+                _monitor.Configure(cfgSnapshot.EnableMonitor ?? true, cfgSnapshot.MonitorIntervalMin ?? 5);
 
             if (enableAnim)
                 _ = PlayCompletionEffectAsync(_overall, animCts.Token);
@@ -630,7 +771,7 @@ public partial class MainWindow : Window
         if (_overall == Overall.Yellow)
         {
             var warns = _vm.Items
-                .Where(r => r.Result is not null && r.Result.Status == CheckStatus.Warn)
+                .Where(r => r.IsUnignoredWarn && r.Result is not null)
                 .Select(r => $"• {r.Title}: {r.Summary}");
             var msg = $"检测到以下风险提示：\r\n\r\n{string.Join("\r\n", warns)}\r\n\r\n是否仍要启动 {targetDisplay}？";
             var choice = await MessageDialog.ShowAsync(
@@ -640,7 +781,7 @@ public partial class MainWindow : Window
         else if (_overall == Overall.Red)
         {
             var bads = _vm.Items
-                .Where(r => r.Result is not null && r.Result.Status is CheckStatus.Fail or CheckStatus.Warn)
+                .Where(r => r.Result is not null && (r.IsFail || r.IsUnignoredWarn))
                 .Select(r => $"• [{r.Result!.Status}] {r.Title}: {r.Summary}");
             var msg = $"检测到高风险项：\r\n\r\n{string.Join("\r\n", bads)}\r\n\r\n继续使用可能导致账号受限或封禁，确定仍要启动 {targetDisplay} 吗？";
             var choice = await MessageDialog.ShowAsync(

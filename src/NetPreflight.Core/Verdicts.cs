@@ -12,12 +12,46 @@ public sealed record ProxyCheckNode(string? IsoCode, string? Proxy, string? Type
 
 public static class Verdicts
 {
-    public static Overall GetOverall(IEnumerable<CheckResult> results)
+    public static Overall GetOverall(IEnumerable<CheckResult> results) =>
+        GetOverall(results, null);
+
+    public static Overall GetOverall(IEnumerable<CheckResult> results, IReadOnlyCollection<string>? ignoredIds)
     {
         var list = results as IReadOnlyCollection<CheckResult> ?? results.ToList();
+        var ignored = ignoredIds is { Count: > 0 }
+            ? new HashSet<string>(ignoredIds, StringComparer.OrdinalIgnoreCase)
+            : null;
+
         if (list.Any(r => r.Status == CheckStatus.Fail)) return Overall.Red;
-        if (list.Any(r => r.Status == CheckStatus.Warn)) return Overall.Yellow;
+        if (list.Any(r => r.Status == CheckStatus.Warn && (ignored is null || !ignored.Contains(r.Id))))
+            return Overall.Yellow;
         return Overall.Green;
+    }
+
+    public static int ComputeScore(IEnumerable<CheckResult> results, IReadOnlyCollection<string>? ignoredIds = null)
+    {
+        var list = results as IReadOnlyCollection<CheckResult> ?? results.ToList();
+        var ignored = ignoredIds is { Count: > 0 }
+            ? new HashSet<string>(ignoredIds, StringComparer.OrdinalIgnoreCase)
+            : null;
+
+        var fails = 0;
+        var warns = 0;
+        var skips = 0;
+        foreach (var r in list)
+        {
+            if (r.Status == CheckStatus.Fail)
+                fails++;
+            else if (r.Status == CheckStatus.Warn && (ignored is null || !ignored.Contains(r.Id)))
+                warns++;
+            else if (r.Status == CheckStatus.Skip)
+                skips++;
+        }
+
+        var score = Math.Clamp(100 - 25 * fails - 8 * warns - 2 * skips, 0, 100);
+        if (fails > 0) return Math.Min(score, 59);
+        if (warns > 0) return Math.Min(score, 89);
+        return Math.Max(score, 90);
     }
 
     public static string? NormalizeProxyServer(string? proxyServer)

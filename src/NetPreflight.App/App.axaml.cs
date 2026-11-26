@@ -27,6 +27,7 @@ public partial class App : Application
             string? startTab = null;
             string? demoFlag = null;
             string? demoPrev = null;
+            string? demoToast = null;
 
             for (var i = 0; i < args.Length; i++)
             {
@@ -36,13 +37,20 @@ public partial class App : Application
                     demoFlag = args[++i];
                 else if (string.Equals(args[i], "--demo-prev", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     demoPrev = args[++i];
+                else if (string.Equals(args[i], "--demo-toast", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    demoToast = args[++i];
             }
 
+            var isDemoOrSmoke = isSmokeTest ||
+                                !string.IsNullOrWhiteSpace(demoFlag) ||
+                                !string.IsNullOrWhiteSpace(demoToast);
+
             var options = new MainWindowOptions(
-                SkipAutoStart: isSmokeTest || !string.IsNullOrWhiteSpace(demoFlag),
+                SkipAutoStart: isDemoOrSmoke,
                 StartTab: startTab,
                 DemoFlag: demoFlag,
-                DemoPrev: demoPrev);
+                DemoPrev: demoPrev,
+                DemoToast: demoToast);
 
             var win = new MainWindow(options);
             desktop.MainWindow = win;
@@ -57,9 +65,14 @@ public partial class App : Application
                 };
                 win.Opened += (_, _) => timer.Start();
             }
-            else if (string.IsNullOrWhiteSpace(demoFlag))
+            else if (!isDemoOrSmoke)
             {
                 SetupTrayIcon(desktop, win);
+                win.TrayTooltipChanged += tip =>
+                {
+                    if (_trayIcon is not null)
+                        Dispatcher.UIThread.Post(() => _trayIcon.ToolTipText = tip);
+                };
             }
 
             desktop.Exit += (_, _) =>

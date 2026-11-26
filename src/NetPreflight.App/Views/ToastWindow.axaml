@@ -1,0 +1,79 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        x:Class="NetPreflight.App.Views.ToastWindow"
+        Title="后台监测提醒"
+        Width="392"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowDecorations="None"
+        Background="{DynamicResource CardBackground}"
+        FontFamily="Microsoft YaHei UI, PingFang SC, Segoe UI, Inter">
+    <Border BorderBrush="{DynamicResource CardBorder}"
+            BorderThickness="1"
+            CornerRadius="8">
+        <Grid ColumnDefinitions="4,*">
+            <!-- 左侧状态竖条 -->
+            <Border x:Name="AccentBar" Grid.Column="0" Background="{DynamicResource Accent}" />
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" Margin="14,12,12,12">
+                <!-- 标题行 -->
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
+                    <!-- 图标 / 国旗变化展示 -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <Border x:Name="PrevFlagBorder" Width="22" Height="15" CornerRadius="2" ClipToBounds="True"
+                                BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" IsVisible="False">
+                            <Image x:Name="PrevFlagImg" Stretch="UniformToFill" />
+                        </Border>
+                        <mi:MaterialIcon x:Name="ArrowIcon" Kind="ArrowRight" Width="14" Height="14"
+                                         Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
+                                         IsVisible="False" />
+                        <Border x:Name="CurrFlagBorder" Width="24" Height="16" CornerRadius="2" ClipToBounds="True"
+                                BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" IsVisible="False">
+                            <Image x:Name="CurrFlagImg" Stretch="UniformToFill" />
+                        </Border>
+                        <mi:MaterialIcon x:Name="KindIcon" Kind="Radar" Width="20" Height="20"
+                                         Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="TitleText" Grid.Column="1"
+                               Text="网络状态提醒"
+                               FontSize="14" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               VerticalAlignment="Center" />
+
+                    <Button x:Name="CloseBtn" Grid.Column="2" Classes="icon" Width="26" Height="26"
+                            ToolTip.Tip="关闭提醒">
+                        <mi:MaterialIcon Kind="Close" Width="15" Height="15" />
+                    </Button>
+                </Grid>
+
+                <!-- 正文 -->
+                <TextBlock x:Name="MessageText" Grid.Row="1"
+                           Text=""
+                           FontSize="13" LineHeight="19"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondary}"
+                           Margin="0,0,0,10" />
+
+                <!-- 底部操作按钮 -->
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock x:Name="TimeText" Grid.Column="0"
+                               Text=""
+                               FontSize="11"
+                               Foreground="{DynamicResource SkipBrush}"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="DismissBtn" Grid.Column="1" Classes="link"
+                            Content="知道了"
+                            Margin="0,0,10,0"
+                            VerticalAlignment="Center" />
+                    <Button x:Name="DetailsBtn" Grid.Column="2" Classes="secondary"
+                            Height="30" Padding="12,0" FontSize="12"
+                            Content="查看详情" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

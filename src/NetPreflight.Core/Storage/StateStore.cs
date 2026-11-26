@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace NetPreflight.Core.Storage;
 
-public sealed record AppState(string WorkDir, string LaunchTarget);
+public sealed record AppState(string WorkDir, string LaunchTarget, int? LastScore = null);
 
 public static class StateStore
 {
@@ -23,17 +23,17 @@ public static class StateStore
                 var raw = File.ReadAllText(paths.StatePath, Encoding.UTF8);
                 var loaded = JsonSerializer.Deserialize<AppState>(raw, JsonOptions);
                 if (loaded is not null)
-                    return new AppState(loaded.WorkDir ?? "", loaded.LaunchTarget ?? "");
+                    return new AppState(loaded.WorkDir ?? "", loaded.LaunchTarget ?? "", loaded.LastScore);
             }
         }
         catch (Exception ex)
         {
             paths.WriteLog($"读取 state.json 失败：{ex.Message}");
         }
-        return new AppState("", "");
+        return new AppState("", "", null);
     }
 
-    public static void SaveMerge(AppPaths paths, string? workDir = null, string? launchTarget = null)
+    public static void SaveMerge(AppPaths paths, string? workDir = null, string? launchTarget = null, int? lastScore = null)
     {
         try
         {
@@ -41,7 +41,8 @@ public static class StateStore
             var existing = Load(paths);
             var nextWorkDir = workDir is not null ? workDir : existing.WorkDir;
             var nextTarget = !string.IsNullOrWhiteSpace(launchTarget) ? launchTarget : existing.LaunchTarget;
-            var next = new AppState(nextWorkDir, nextTarget);
+            var nextScore = lastScore ?? existing.LastScore;
+            var next = new AppState(nextWorkDir, nextTarget, nextScore);
             var json = JsonSerializer.Serialize(next, JsonOptions);
             File.WriteAllText(paths.StatePath, json, new UTF8Encoding(false));
         }

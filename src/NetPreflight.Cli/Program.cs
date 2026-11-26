@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -59,21 +60,36 @@ if (!jsonOut)
     WriteColored("正在检测运行环境...", ConsoleColor.Cyan);
 }
 
+var ignoredIds = cfg.IgnoredChecks ?? [];
+var sw = Stopwatch.StartNew();
 var runner = new PreflightRunner(platform, paths);
 var results = await runner.RunAsync(cfg, target, r =>
 {
     if (jsonOut) return;
-    var color = r.Status switch
+    var isIgnored = r.Status == CheckStatus.Warn &&
+                    ignoredIds.Any(id => string.Equals(id, r.Id, StringComparison.OrdinalIgnoreCase));
+    var color = isIgnored
+        ? ConsoleColor.DarkGray
+        : r.Status switch
+        {
+            CheckStatus.Pass => ConsoleColor.Green,
+            CheckStatus.Warn => ConsoleColor.Yellow,
+            CheckStatus.Fail => ConsoleColor.Red,
+            _ => ConsoleColor.DarkGray
+        };
+    var label = isIgnored ? "Warn·已忽略" : r.Status.ToString();
+    WriteColored($"[{label,-4}] {r.Name} : {r.Summary}", color);
+    if (!isIgnored && r.Status is CheckStatus.Warn or CheckStatus.Fail)
     {
-        CheckStatus.Pass => ConsoleColor.Green,
-        CheckStatus.Warn => ConsoleColor.Yellow,
-        CheckStatus.Fail => ConsoleColor.Red,
-        _ => ConsoleColor.DarkGray
-    };
-    WriteColored($"[{r.Status,-4}] {r.Name} : {r.Summary}", color);
+        var advice = Remediation.For(r);
+        if (advice is not null)
+            WriteColored($"  └ 建议：{advice.Summary}", ConsoleColor.DarkGray);
+    }
 });
+sw.Stop();
 
-var overall = Verdicts.GetOverall(results);
+var overall = Verdicts.GetOverall(results, ignoredIds);
+var score = Verdicts.ComputeScore(results, ignoredIds);
 
 if (jsonOut)
 {
@@ -88,6 +104,7 @@ if (jsonOut)
 else
 {
     Console.WriteLine();
+    WriteColored($"用时 {sw.Elapsed.TotalSeconds:F1} 秒 · 健康分：{score}/100", ConsoleColor.Cyan);
     switch (overall)
     {
         case Overall.Green:

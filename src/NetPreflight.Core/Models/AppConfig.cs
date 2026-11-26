@@ -26,6 +26,9 @@ public sealed class AppConfig
     public bool? WebrtcFailOnUnsupported { get; set; } = true;
     public bool? MinimizeToTray { get; set; } = true;
     public bool? EnableAnimations { get; set; } = true;
+    public List<string>? IgnoredChecks { get; set; } = [];
+    public bool? EnableMonitor { get; set; } = true;
+    public int? MonitorIntervalMin { get; set; } = 5;
 
     public static AppConfig CreateDefault() => new();
 
@@ -51,6 +54,13 @@ public sealed class AppConfig
         WebrtcFailOnUnsupported ??= true;
         MinimizeToTray ??= true;
         EnableAnimations ??= true;
+        IgnoredChecks = IgnoredChecks?
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? [];
+        EnableMonitor ??= true;
+        MonitorIntervalMin = MonitorIntervalMin is >= 1 ? MonitorIntervalMin : 5;
         return this;
     }
 

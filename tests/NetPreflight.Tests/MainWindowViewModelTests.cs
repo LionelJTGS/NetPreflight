@@ -15,8 +15,7 @@ public class MainWindowViewModelTests
         Assert.Equal(10, vm.Items.Count);
         Assert.Equal(5, vm.LeftItems.Count);
         Assert.Equal(5, vm.RightItems.Count);
-        Assert.Equal(CheckItemState.Running, vm.Items[0].State);
-        Assert.All(vm.Items.Skip(1), item => Assert.Equal(CheckItemState.Pending, item.State));
+        Assert.All(vm.Items, item => Assert.Equal(CheckItemState.Running, item.State));
 
         vm.ApplyResult(CheckResult.Create("proxy", "代理配置", CheckStatus.Pass, "ok"));
         Assert.Equal(CheckItemState.Done, vm.Items[0].State);
@@ -123,5 +122,48 @@ public class MainWindowViewModelTests
             flagResolver: _ => null);
 
         Assert.True(vm.IsUnsupportedRegion);
+    }
+
+    [Fact]
+    public void RecomputeOverall_AndScoreDelta_HandleIgnoredWarnsAndConsecutiveHistory()
+    {
+        var vm = new MainWindowViewModel();
+        vm.ResetForRun(enableAnimations: false, previousScore: 95);
+        foreach (var item in vm.Items)
+        {
+            var status = item.Id == "iptype" ? CheckStatus.Warn : CheckStatus.Pass;
+            vm.ApplyResult(CheckResult.Create(item.Id, item.Title, status, "summary"));
+        }
+
+        vm.FinishRun(Overall.Yellow, previousScore: 95);
+        Assert.Equal(89, vm.Score);
+        Assert.Equal("较上次 -6", vm.ScoreDeltaText);
+        Assert.True(vm.HasScoreDelta);
+        Assert.True(vm.Items.First(x => x.Id == "iptype").HasAdvice);
+
+        var next = vm.RecomputeOverall(["iptype"]);
+        Assert.Equal(Overall.Green, next);
+        Assert.Equal(100, vm.Score);
+        Assert.Equal("较上次 +5", vm.ScoreDeltaText);
+        Assert.Equal("已忽略", vm.Items.First(x => x.Id == "iptype").StatusText);
+        Assert.False(vm.Items.First(x => x.Id == "iptype").HasAdvice);
+
+        var now = DateTimeOffset.Now;
+        vm.LoadHistory(
+            [
+                new NetPreflight.Core.Storage.HistoryEntry(now.AddMinutes(-20).ToString("o"), "1.1.1.1", "US", "AS100"),
+                new NetPreflight.Core.Storage.HistoryEntry(now.AddMinutes(-10).ToString("o"), "1.1.1.1", "US", "AS100"),
+                new NetPreflight.Core.Storage.HistoryEntry(now.AddMinutes(-2).ToString("o"), "2.2.2.2", "JP", "AS200")
+            ],
+            now,
+            cc => cc,
+            _ => null);
+
+        Assert.Equal(2, vm.HistoryRows.Count);
+        Assert.Equal(1, vm.HistoryRows[0].Count);
+        Assert.True(vm.HistoryRows[0].IsCountryChange);
+        Assert.Equal(2, vm.HistoryRows[1].Count);
+        Assert.True(vm.HistoryRows[1].IsGrouped);
+        Assert.Contains("首次", vm.HistoryRows[1].RangeText);
     }
 }

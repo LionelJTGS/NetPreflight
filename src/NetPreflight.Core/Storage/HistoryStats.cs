@@ -46,4 +46,82 @@ public sealed record HistoryStats(
 
         return new HistoryStats(countries7d.Count, ipChanges7d, lastChangeAt, valid.Count);
     }
+
+    public static IReadOnlyList<HistoryGroup> GroupConsecutive(IReadOnlyList<HistoryEntry> entries)
+    {
+        var groups = new List<HistoryGroup>();
+        if (entries.Count == 0)
+            return groups;
+
+        foreach (var entry in entries)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Ip))
+                continue;
+
+            var ip = entry.Ip.Trim();
+            var country = (entry.Country ?? "").Trim().ToUpperInvariant();
+            var asn = entry.Asn?.Trim() ?? "";
+            var hasDt = DateTimeOffset.TryParse(entry.Time, out var dt);
+            var rawTime = entry.Time?.Trim() ?? "";
+
+            if (groups.Count > 0)
+            {
+                var last = groups[^1];
+                if (string.Equals(last.Ip, ip, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(last.Country, country, StringComparison.OrdinalIgnoreCase))
+                {
+                    var firstDt = last.FirstTime;
+                    var lastDt = last.LastTime;
+                    var firstRaw = last.FirstTimeText;
+                    var lastRaw = last.LastTimeText;
+                    if (hasDt)
+                    {
+                        if (firstDt == default || dt < firstDt)
+                        {
+                            firstDt = dt;
+                            firstRaw = rawTime;
+                        }
+                        if (lastDt == default || dt > lastDt)
+                        {
+                            lastDt = dt;
+                            lastRaw = rawTime;
+                        }
+                    }
+
+                    groups[^1] = last with
+                    {
+                        Asn = string.IsNullOrEmpty(last.Asn) ? asn : last.Asn,
+                        Count = last.Count + 1,
+                        FirstTime = firstDt,
+                        LastTime = lastDt,
+                        FirstTimeText = firstRaw,
+                        LastTimeText = lastRaw
+                    };
+                    continue;
+                }
+            }
+
+            groups.Add(new HistoryGroup(
+                Ip: ip,
+                Country: country,
+                Asn: asn,
+                Count: 1,
+                FirstTime: hasDt ? dt : default,
+                LastTime: hasDt ? dt : default,
+                FirstTimeText: rawTime,
+                LastTimeText: rawTime));
+        }
+
+        return groups;
+    }
 }
+
+public sealed record HistoryGroup(
+    string Ip,
+    string Country,
+    string Asn,
+    int Count,
+    DateTimeOffset FirstTime,
+    DateTimeOffset LastTime,
+    string FirstTimeText,
+    string LastTimeText);

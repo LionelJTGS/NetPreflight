@@ -17,6 +17,10 @@ public class MainWindowTests
             win = new MainWindow(skipAutoStart: true);
             win.Show();
             Assert.NotNull(win.FindControl<Border>("OverallBanner"));
+            Assert.NotNull(win.FindControl<Grid>("ScoreRing"));
+            Assert.NotNull(win.FindControl<Avalonia.Controls.Shapes.Arc>("ScoreArc"));
+            Assert.NotNull(win.FindControl<TextBlock>("ScoreTextBlock"));
+            Assert.NotNull(win.FindControl<Button>("MonitorPill"));
             Assert.NotNull(win.FindControl<TextBlock>("OverallText"));
             Assert.NotNull(win.FindControl<ProgressBar>("ScanProgress"));
             Assert.NotNull(win.FindControl<ItemsControl>("LeftChecks"));

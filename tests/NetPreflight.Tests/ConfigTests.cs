@@ -28,5 +28,9 @@ public class ConfigTests
         Assert.NotNull(cfg.StunServers);
         Assert.Equal(2, cfg.StunServers.Count);
         Assert.True(cfg.WebrtcFailOnUnsupported);
+        Assert.True(cfg.EnableMonitor);
+        Assert.Equal(5, cfg.MonitorIntervalMin);
+        Assert.NotNull(cfg.IgnoredChecks);
+        Assert.Empty(cfg.IgnoredChecks);
     }
 }

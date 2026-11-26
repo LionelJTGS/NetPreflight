@@ -6,9 +6,9 @@
 
 ## 界面预览
 
-| 环境检测仪表盘 | IP 变更历史时间线 |
-| --- | --- |
-| ![主界面](docs/screenshots/main.png) | ![IP 历史](docs/screenshots/history.png) |
+| 环境检测仪表盘 | IP 变更历史时间线 | 后台监测弹窗提醒 |
+| --- | --- | --- |
+| ![主界面](docs/screenshots/main.png) | ![IP 历史](docs/screenshots/history.png) | ![监测弹窗](docs/screenshots/toast.png) |
 
 ## 下载与安装
 
@@ -35,7 +35,7 @@
 - **Claude 桌面版 (`desktop`，默认)**：桌面版基于 Electron / Chromium，**跟随系统代理**（或 TUN），忽略 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量；内嵌 Chromium 还会暴露时区、语言和 WebRTC。Windows 上自动探测安装路径 / StartApps AUMID / 开始菜单快捷方式；macOS 上自动探测 `/Applications/Claude.app` 与 `~/Applications/Claude.app`。若检测到桌面版已在运行，会弹窗询问是**重启以应用当前网络环境**还是仅切换窗口。
 - **Claude Code (`code`)**：命令行客户端默认**忽略系统代理**，只读取 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量；当系统代理已开启且 `injectSystemProxy` 为 `true` 时，工具会在检测与启动终端时自动注入环境变量。
 - 在右上角分段切换开关选择启动目标，会自动保存状态并按新目标的代理规则重新检测。
-- **IP 历史与系统托盘**：可切换至「IP 历史」标签页查看近 7 天国家变化次数、IP 变更时间线并支持一键清空；点击最小化按钮时默认隐藏到系统托盘（通过托盘图标或右键菜单可恢复窗口或重新检测），点击关闭按钮则直接退出程序。
+- **IP 历史、健康分与系统托盘**：支持 10 项并发极速自检、0–100 环境健康评分与较上次对比、警告/失败项即时修复建议（支持一键打开系统时间/区域设置或配置文件）、单条 `Warn` 风险忽略、相邻同 IP/同国家历史自动合并时间线，以及系统托盘定时后台监测（当出口 IP/国家切换、切换至不支持地区或断网时在右下角弹出轻量提醒）。
 
 ## 10 项自检说明
 
@@ -76,6 +76,9 @@
 | `webrtcFailOnUnsupported` | `true` | UDP 泄漏到不支持地区 IP 时是否标红（设为 `false` 降级为黄灯） |
 | `minimizeToTray` | `true` | 最小化窗口时是否隐藏到系统托盘 |
 | `enableAnimations` | `true` | 检测特效（国旗弹出、卡片动画等），设为 `false` 关闭 |
+| `ignoredChecks` | `[]` | 已知风险并忽略的检查项 ID 列表（仅限 `Warn` 警告项，`Fail` 不可忽略） |
+| `enableMonitor` | `true` | 是否开启后台轻量出口监测，异常或换节点时桌面弹窗提醒 |
+| `monitorIntervalMin` | `5` | 后台监测探测间隔（分钟，最小 `1` 分钟） |
 
 ## 隐私与第三方服务 / 资源
 

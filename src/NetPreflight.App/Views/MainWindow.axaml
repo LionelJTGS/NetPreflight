@@ -31,6 +31,24 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <!-- 后台监测状态胶囊 -->
+                    <Button x:Name="MonitorPill"
+                            Classes="monitor-pill"
+                            Classes.active="{Binding IsMonitorEnabled}"
+                            ToolTip.Tip="{Binding MonitorPillTooltip}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7"
+                                     Fill="{DynamicResource PassBrush}"
+                                     IsVisible="{Binding IsMonitorEnabled}" />
+                            <Ellipse Width="7" Height="7"
+                                     Fill="{DynamicResource SkipBrush}"
+                                     IsVisible="{Binding !IsMonitorEnabled}" />
+                            <TextBlock Text="{Binding MonitorPillText}" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
                     <!-- 分段切换开关 -->
                     <Border Background="{DynamicResource CardBackground}"
                             BorderBrush="{DynamicResource CardBorder}"
@@ -67,10 +85,10 @@
                             <Border x:Name="OverallBanner" Classes="card" RenderTransformOrigin="50%,50%">
                                 <StackPanel Spacing="12">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <!-- 左侧状态圆环 + 脉冲环 -->
-                                        <Grid Grid.Column="0" Width="80" Height="80" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <!-- 左侧健康分圆环 + 脉冲环 -->
+                                        <Grid x:Name="ScoreRing" Grid.Column="0" Width="84" Height="84" Margin="0,0,16,0" VerticalAlignment="Center">
                                             <Ellipse x:Name="HeroPulseRing"
-                                                     Width="76" Height="76"
+                                                     Width="84" Height="84"
                                                      StrokeThickness="3"
                                                      Opacity="0"
                                                      RenderTransformOrigin="50%,50%"
@@ -79,36 +97,64 @@
                                                      Classes.pass="{Binding IsOverallGreen}"
                                                      Classes.warn="{Binding IsOverallYellow}"
                                                      Classes.fail="{Binding IsOverallRed}" />
-                                            <Border Width="72" Height="72" CornerRadius="36"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                    Classes="status-bg"
-                                                    Classes.running="{Binding IsOverallRunning}"
-                                                    Classes.pass="{Binding IsOverallGreen}"
-                                                    Classes.warn="{Binding IsOverallYellow}"
-                                                    Classes.fail="{Binding IsOverallRed}">
-                                                <mi:MaterialIcon Kind="{Binding OverallIconKind}"
-                                                                 Width="38" Height="38"
-                                                                 HorizontalAlignment="Center"
-                                                                 VerticalAlignment="Center"
-                                                                 Classes="status-fg"
-                                                                 Classes.spin="{Binding IsOverallRunning}"
-                                                                 Classes.running="{Binding IsOverallRunning}"
-                                                                 Classes.pass="{Binding IsOverallGreen}"
-                                                                 Classes.warn="{Binding IsOverallYellow}"
-                                                                 Classes.fail="{Binding IsOverallRed}" />
-                                            </Border>
+                                            <Ellipse Width="76" Height="76"
+                                                     StrokeThickness="7"
+                                                     Stroke="{DynamicResource CardBorder}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center" />
+                                            <Arc x:Name="ScoreArc"
+                                                 Width="76" Height="76"
+                                                 StrokeThickness="7"
+                                                 StrokeLineCap="Round"
+                                                 StartAngle="-90"
+                                                 SweepAngle="{Binding ScoreSweep}"
+                                                 HorizontalAlignment="Center"
+                                                 VerticalAlignment="Center"
+                                                 RenderTransformOrigin="50%,50%"
+                                                 Classes="score-arc"
+                                                 Classes.spin="{Binding IsOverallRunning}"
+                                                 Classes.running="{Binding IsOverallRunning}"
+                                                 Classes.pass="{Binding IsOverallGreen}"
+                                                 Classes.warn="{Binding IsOverallYellow}"
+                                                 Classes.fail="{Binding IsOverallRed}" />
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-2">
+                                                <TextBlock x:Name="ScoreTextBlock"
+                                                           Text="{Binding ScoreText}"
+                                                           FontSize="22" FontWeight="Bold"
+                                                           HorizontalAlignment="Center"
+                                                           Classes="status-fg"
+                                                           Classes.running="{Binding IsOverallRunning}"
+                                                           Classes.pass="{Binding IsOverallGreen}"
+                                                           Classes.warn="{Binding IsOverallYellow}"
+                                                           Classes.fail="{Binding IsOverallRed}" />
+                                                <TextBlock Text="健康分"
+                                                           FontSize="10"
+                                                           HorizontalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondary}" />
+                                            </StackPanel>
                                         </Grid>
 
                                         <!-- 中间结论与出口标签 Chips -->
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" Margin="0,0,16,0">
-                                            <TextBlock x:Name="OverallText"
-                                                       Text="{Binding OverallText}"
-                                                       FontSize="20" FontWeight="SemiBold"
-                                                       Classes="status-fg"
-                                                       Classes.running="{Binding IsOverallRunning}"
-                                                       Classes.pass="{Binding IsOverallGreen}"
-                                                       Classes.warn="{Binding IsOverallYellow}"
-                                                       Classes.fail="{Binding IsOverallRed}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <TextBlock x:Name="OverallText"
+                                                           Text="{Binding OverallText}"
+                                                           FontSize="20" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Classes="status-fg"
+                                                           Classes.running="{Binding IsOverallRunning}"
+                                                           Classes.pass="{Binding IsOverallGreen}"
+                                                           Classes.warn="{Binding IsOverallYellow}"
+                                                           Classes.fail="{Binding IsOverallRed}" />
+                                                <Border Background="{DynamicResource SubtleSurface}"
+                                                        CornerRadius="999" Padding="9,3"
+                                                        VerticalAlignment="Center"
+                                                        IsVisible="{Binding HasScoreDelta}">
+                                                    <TextBlock Text="{Binding ScoreDeltaText}"
+                                                               FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextSecondary}" />
+                                                </Border>
+                                            </StackPanel>
                                             <TextBlock Text="{Binding OverallSubtitle}"
                                                        FontSize="13"
                                                        Foreground="{DynamicResource TextSecondary}"
@@ -225,227 +271,163 @@
 
                             <!-- 双列检测卡片区（各自独立垂直流，展开仅撑开所在列） -->
                             <Grid ColumnDefinitions="*,12,*">
-                                <ItemsControl x:Name="LeftChecks" Grid.Column="0" ItemsSource="{Binding LeftItems}">
+                                <Grid.Resources>
+                                    <DataTemplate x:Key="CheckCardTemplate" x:DataType="vm:CheckItemViewModel">
+                                        <Border Classes="card check-card"
+                                                Classes.clickable="{Binding CanExpand}"
+                                                Classes.anim-on="{Binding EnableAnimations}"
+                                                Classes.done="{Binding IsDone}"
+                                                Classes.ignored="{Binding IsEffectiveIgnored}"
+                                                PointerPressed="OnCheckCardPointerPressed">
+                                            <StackPanel Spacing="10">
+                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                                    <Border Grid.Column="0" Width="36" Height="36" CornerRadius="18"
+                                                            Margin="0,0,12,0"
+                                                            Classes="status-bg"
+                                                            Classes.pending="{Binding IsPending}"
+                                                            Classes.running="{Binding IsRunning}"
+                                                            Classes.pass="{Binding IsPass}"
+                                                            Classes.warn="{Binding IsUnignoredWarn}"
+                                                            Classes.ignored="{Binding IsEffectiveIgnored}"
+                                                            Classes.fail="{Binding IsFail}"
+                                                            Classes.skip="{Binding IsSkip}">
+                                                        <mi:MaterialIcon Kind="{Binding IconKind}" Width="19" Height="19"
+                                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                         Classes="status-fg"
+                                                                         Classes.pending="{Binding IsPending}"
+                                                                         Classes.running="{Binding IsRunning}"
+                                                                         Classes.pass="{Binding IsPass}"
+                                                                         Classes.warn="{Binding IsUnignoredWarn}"
+                                                                         Classes.ignored="{Binding IsEffectiveIgnored}"
+                                                                         Classes.fail="{Binding IsFail}"
+                                                                         Classes.skip="{Binding IsSkip}" />
+                                                    </Border>
+
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}"
+                                                               FontSize="14" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextPrimary}" />
+
+                                                    <Border Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center"
+                                                            Classes="badge badge-pop status-bg"
+                                                            Classes.anim-on="{Binding EnableAnimations}"
+                                                            Classes.done="{Binding IsDone}"
+                                                            Classes.pending="{Binding IsPending}"
+                                                            Classes.running="{Binding IsRunning}"
+                                                            Classes.pass="{Binding IsPass}"
+                                                            Classes.warn="{Binding IsUnignoredWarn}"
+                                                            Classes.ignored="{Binding IsEffectiveIgnored}"
+                                                            Classes.fail="{Binding IsFail}"
+                                                            Classes.skip="{Binding IsSkip}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                            <mi:MaterialIcon Kind="{Binding StatusIconKind}" Width="13" Height="13"
+                                                                             Classes="status-fg"
+                                                                             Classes.spin="{Binding IsRunning}"
+                                                                             Classes.pending="{Binding IsPending}"
+                                                                             Classes.running="{Binding IsRunning}"
+                                                                             Classes.pass="{Binding IsPass}"
+                                                                             Classes.warn="{Binding IsUnignoredWarn}"
+                                                                             Classes.ignored="{Binding IsEffectiveIgnored}"
+                                                                             Classes.fail="{Binding IsFail}"
+                                                                             Classes.skip="{Binding IsSkip}" />
+                                                            <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                                                                       Classes="status-fg"
+                                                                       Classes.pending="{Binding IsPending}"
+                                                                       Classes.running="{Binding IsRunning}"
+                                                                       Classes.pass="{Binding IsPass}"
+                                                                       Classes.warn="{Binding IsUnignoredWarn}"
+                                                                       Classes.ignored="{Binding IsEffectiveIgnored}"
+                                                                       Classes.fail="{Binding IsFail}"
+                                                                       Classes.skip="{Binding IsSkip}" />
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <mi:MaterialIcon Grid.Column="3" Kind="ChevronDown" Width="18" Height="18"
+                                                                     VerticalAlignment="Center"
+                                                                     IsVisible="{Binding CanExpand}"
+                                                                     Foreground="{DynamicResource TextSecondary}"
+                                                                     Classes="chevron"
+                                                                     Classes.expanded="{Binding IsExpanded}" />
+                                                </Grid>
+
+                                                <!-- 骨架屏占位（Pending 时展示） -->
+                                                <StackPanel Spacing="6" IsVisible="{Binding IsPending}">
+                                                    <Border Classes="skeleton" Height="12" HorizontalAlignment="Stretch" />
+                                                    <Border Classes="skeleton" Height="12" Width="180" HorizontalAlignment="Left" />
+                                                </StackPanel>
+
+                                                <!-- 摘要文本 -->
+                                                <TextBlock Text="{Binding Summary}"
+                                                           IsVisible="{Binding !IsPending}"
+                                                           FontSize="13"
+                                                           LineHeight="19"
+                                                           TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextSecondary}" />
+
+                                                <!-- 常显修复建议条（Warn/Fail 且未忽略时展示） -->
+                                                <Border Classes="advice-box"
+                                                        Classes.warn="{Binding IsUnignoredWarn}"
+                                                        Classes.fail="{Binding IsFail}"
+                                                        IsVisible="{Binding HasAdvice}">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                                        <mi:MaterialIcon Grid.Column="0" Kind="LightbulbOnOutline" Width="15" Height="15"
+                                                                         Margin="0,2,8,0" VerticalAlignment="Top"
+                                                                         Classes="status-fg"
+                                                                         Classes.warn="{Binding IsUnignoredWarn}"
+                                                                         Classes.fail="{Binding IsFail}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding AdviceText}"
+                                                                   FontSize="12" LineHeight="17" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                        <Button Grid.Column="2" Classes="link" Margin="8,0,0,0"
+                                                                VerticalAlignment="Center"
+                                                                Content="{Binding AdviceActionText}"
+                                                                IsVisible="{Binding HasAdviceAction}"
+                                                                Command="{Binding ExecuteAdviceActionCommand}" />
+                                                    </Grid>
+                                                </Border>
+
+                                                <!-- 展开详情 -->
+                                                <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
+                                                    <Border Height="1" Background="{DynamicResource CardBorder}" Margin="0,2,0,2" />
+                                                    <SelectableTextBlock Text="{Binding Detail}"
+                                                                         FontFamily="Cascadia Mono, Consolas, Menlo, Microsoft YaHei UI"
+                                                                         FontSize="12"
+                                                                         LineHeight="18"
+                                                                         TextWrapping="Wrap"
+                                                                         Foreground="{DynamicResource TextPrimary}" />
+                                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                                        <Button Grid.Column="0" Classes="link"
+                                                                Content="{Binding IgnoreToggleText}"
+                                                                IsVisible="{Binding CanIgnore}"
+                                                                Command="{Binding ToggleIgnoreCommand}" />
+                                                        <Button Grid.Column="2" Classes="link"
+                                                                Content="复制此项"
+                                                                Command="{Binding CopyCommand}" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </Grid.Resources>
+
+                                <ItemsControl x:Name="LeftChecks" Grid.Column="0"
+                                              ItemsSource="{Binding LeftItems}"
+                                              ItemTemplate="{StaticResource CheckCardTemplate}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <StackPanel Spacing="12" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:CheckItemViewModel">
-                                            <Border Classes="card check-card"
-                                                    Classes.clickable="{Binding CanExpand}"
-                                                    Classes.anim-on="{Binding EnableAnimations}"
-                                                    Classes.done="{Binding IsDone}"
-                                                    PointerPressed="OnCheckCardPointerPressed">
-                                                <StackPanel Spacing="10">
-                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="18"
-                                                                Margin="0,0,12,0"
-                                                                Classes="status-bg"
-                                                                Classes.pending="{Binding IsPending}"
-                                                                Classes.running="{Binding IsRunning}"
-                                                                Classes.pass="{Binding IsPass}"
-                                                                Classes.warn="{Binding IsWarn}"
-                                                                Classes.fail="{Binding IsFail}"
-                                                                Classes.skip="{Binding IsSkip}">
-                                                            <mi:MaterialIcon Kind="{Binding IconKind}" Width="19" Height="19"
-                                                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                             Classes="status-fg"
-                                                                             Classes.pending="{Binding IsPending}"
-                                                                             Classes.running="{Binding IsRunning}"
-                                                                             Classes.pass="{Binding IsPass}"
-                                                                             Classes.warn="{Binding IsWarn}"
-                                                                             Classes.fail="{Binding IsFail}"
-                                                                             Classes.skip="{Binding IsSkip}" />
-                                                        </Border>
-
-                                                        <TextBlock Grid.Column="1" Text="{Binding Title}"
-                                                                   FontSize="14" FontWeight="SemiBold"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource TextPrimary}" />
-
-                                                        <Border Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center"
-                                                                Classes="badge badge-pop status-bg"
-                                                                Classes.anim-on="{Binding EnableAnimations}"
-                                                                Classes.done="{Binding IsDone}"
-                                                                Classes.pending="{Binding IsPending}"
-                                                                Classes.running="{Binding IsRunning}"
-                                                                Classes.pass="{Binding IsPass}"
-                                                                Classes.warn="{Binding IsWarn}"
-                                                                Classes.fail="{Binding IsFail}"
-                                                                Classes.skip="{Binding IsSkip}">
-                                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                                <mi:MaterialIcon Kind="{Binding StatusIconKind}" Width="13" Height="13"
-                                                                                 Classes="status-fg"
-                                                                                 Classes.spin="{Binding IsRunning}"
-                                                                                 Classes.pending="{Binding IsPending}"
-                                                                                 Classes.running="{Binding IsRunning}"
-                                                                                 Classes.pass="{Binding IsPass}"
-                                                                                 Classes.warn="{Binding IsWarn}"
-                                                                                 Classes.fail="{Binding IsFail}"
-                                                                                 Classes.skip="{Binding IsSkip}" />
-                                                                <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
-                                                                           Classes="status-fg"
-                                                                           Classes.pending="{Binding IsPending}"
-                                                                           Classes.running="{Binding IsRunning}"
-                                                                           Classes.pass="{Binding IsPass}"
-                                                                           Classes.warn="{Binding IsWarn}"
-                                                                           Classes.fail="{Binding IsFail}"
-                                                                           Classes.skip="{Binding IsSkip}" />
-                                                            </StackPanel>
-                                                        </Border>
-
-                                                        <mi:MaterialIcon Grid.Column="3" Kind="ChevronDown" Width="18" Height="18"
-                                                                         VerticalAlignment="Center"
-                                                                         IsVisible="{Binding CanExpand}"
-                                                                         Foreground="{DynamicResource TextSecondary}"
-                                                                         Classes="chevron"
-                                                                         Classes.expanded="{Binding IsExpanded}" />
-                                                    </Grid>
-
-                                                    <!-- 骨架屏占位（Pending 时展示） -->
-                                                    <StackPanel Spacing="6" IsVisible="{Binding IsPending}">
-                                                        <Border Classes="skeleton" Height="12" HorizontalAlignment="Stretch" />
-                                                        <Border Classes="skeleton" Height="12" Width="180" HorizontalAlignment="Left" />
-                                                    </StackPanel>
-
-                                                    <!-- 摘要文本 -->
-                                                    <TextBlock Text="{Binding Summary}"
-                                                               IsVisible="{Binding !IsPending}"
-                                                               FontSize="13"
-                                                               LineHeight="19"
-                                                               TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource TextSecondary}" />
-
-                                                    <!-- 展开详情 -->
-                                                    <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
-                                                        <Border Height="1" Background="{DynamicResource CardBorder}" Margin="0,2,0,2" />
-                                                        <SelectableTextBlock Text="{Binding Detail}"
-                                                                             FontFamily="Cascadia Mono, Consolas, Menlo, Microsoft YaHei UI"
-                                                                             FontSize="12"
-                                                                             LineHeight="18"
-                                                                             TextWrapping="Wrap"
-                                                                             Foreground="{DynamicResource TextPrimary}" />
-                                                        <Button Classes="link"
-                                                                Content="复制此项"
-                                                                HorizontalAlignment="Right"
-                                                                Command="{Binding CopyCommand}" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <ItemsControl x:Name="RightChecks" Grid.Column="2" ItemsSource="{Binding RightItems}">
+                                <ItemsControl x:Name="RightChecks" Grid.Column="2"
+                                              ItemsSource="{Binding RightItems}"
+                                              ItemTemplate="{StaticResource CheckCardTemplate}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <StackPanel Spacing="12" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:CheckItemViewModel">
-                                            <Border Classes="card check-card"
-                                                    Classes.clickable="{Binding CanExpand}"
-                                                    Classes.anim-on="{Binding EnableAnimations}"
-                                                    Classes.done="{Binding IsDone}"
-                                                    PointerPressed="OnCheckCardPointerPressed">
-                                                <StackPanel Spacing="10">
-                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="18"
-                                                                Margin="0,0,12,0"
-                                                                Classes="status-bg"
-                                                                Classes.pending="{Binding IsPending}"
-                                                                Classes.running="{Binding IsRunning}"
-                                                                Classes.pass="{Binding IsPass}"
-                                                                Classes.warn="{Binding IsWarn}"
-                                                                Classes.fail="{Binding IsFail}"
-                                                                Classes.skip="{Binding IsSkip}">
-                                                            <mi:MaterialIcon Kind="{Binding IconKind}" Width="19" Height="19"
-                                                                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                             Classes="status-fg"
-                                                                             Classes.pending="{Binding IsPending}"
-                                                                             Classes.running="{Binding IsRunning}"
-                                                                             Classes.pass="{Binding IsPass}"
-                                                                             Classes.warn="{Binding IsWarn}"
-                                                                             Classes.fail="{Binding IsFail}"
-                                                                             Classes.skip="{Binding IsSkip}" />
-                                                        </Border>
-
-                                                        <TextBlock Grid.Column="1" Text="{Binding Title}"
-                                                                   FontSize="14" FontWeight="SemiBold"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource TextPrimary}" />
-
-                                                        <Border Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center"
-                                                                Classes="badge badge-pop status-bg"
-                                                                Classes.anim-on="{Binding EnableAnimations}"
-                                                                Classes.done="{Binding IsDone}"
-                                                                Classes.pending="{Binding IsPending}"
-                                                                Classes.running="{Binding IsRunning}"
-                                                                Classes.pass="{Binding IsPass}"
-                                                                Classes.warn="{Binding IsWarn}"
-                                                                Classes.fail="{Binding IsFail}"
-                                                                Classes.skip="{Binding IsSkip}">
-                                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                                <mi:MaterialIcon Kind="{Binding StatusIconKind}" Width="13" Height="13"
-                                                                                 Classes="status-fg"
-                                                                                 Classes.spin="{Binding IsRunning}"
-                                                                                 Classes.pending="{Binding IsPending}"
-                                                                                 Classes.running="{Binding IsRunning}"
-                                                                                 Classes.pass="{Binding IsPass}"
-                                                                                 Classes.warn="{Binding IsWarn}"
-                                                                                 Classes.fail="{Binding IsFail}"
-                                                                                 Classes.skip="{Binding IsSkip}" />
-                                                                <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
-                                                                           Classes="status-fg"
-                                                                           Classes.pending="{Binding IsPending}"
-                                                                           Classes.running="{Binding IsRunning}"
-                                                                           Classes.pass="{Binding IsPass}"
-                                                                           Classes.warn="{Binding IsWarn}"
-                                                                           Classes.fail="{Binding IsFail}"
-                                                                           Classes.skip="{Binding IsSkip}" />
-                                                            </StackPanel>
-                                                        </Border>
-
-                                                        <mi:MaterialIcon Grid.Column="3" Kind="ChevronDown" Width="18" Height="18"
-                                                                         VerticalAlignment="Center"
-                                                                         IsVisible="{Binding CanExpand}"
-                                                                         Foreground="{DynamicResource TextSecondary}"
-                                                                         Classes="chevron"
-                                                                         Classes.expanded="{Binding IsExpanded}" />
-                                                    </Grid>
-
-                                                    <StackPanel Spacing="6" IsVisible="{Binding IsPending}">
-                                                        <Border Classes="skeleton" Height="12" HorizontalAlignment="Stretch" />
-                                                        <Border Classes="skeleton" Height="12" Width="180" HorizontalAlignment="Left" />
-                                                    </StackPanel>
-
-                                                    <TextBlock Text="{Binding Summary}"
-                                                               IsVisible="{Binding !IsPending}"
-                                                               FontSize="13"
-                                                               LineHeight="19"
-                                                               TextWrapping="Wrap"
-                                                               Foreground="{DynamicResource TextSecondary}" />
-
-                                                    <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
-                                                        <Border Height="1" Background="{DynamicResource CardBorder}" Margin="0,2,0,2" />
-                                                        <SelectableTextBlock Text="{Binding Detail}"
-                                                                             FontFamily="Cascadia Mono, Consolas, Menlo, Microsoft YaHei UI"
-                                                                             FontSize="12"
-                                                                             LineHeight="18"
-                                                                             TextWrapping="Wrap"
-                                                                             Foreground="{DynamicResource TextPrimary}" />
-                                                        <Button Classes="link"
-                                                                Content="复制此项"
-                                                                HorizontalAlignment="Right"
-                                                                Command="{Binding CopyCommand}" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </Grid>
                         </StackPanel>
@@ -524,8 +506,14 @@
                                                     <Grid ColumnDefinitions="*,Auto">
                                                         <StackPanel Grid.Column="0" Spacing="4">
                                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                                <TextBlock Text="{Binding TimeDisplay}" FontSize="12"
+                                                                <TextBlock Text="{Binding RangeText}" FontSize="12"
                                                                            Foreground="{DynamicResource TextSecondary}" />
+                                                                <Border Background="{DynamicResource AccentSoft}"
+                                                                        CornerRadius="999" Padding="7,1"
+                                                                        IsVisible="{Binding IsGrouped}">
+                                                                    <TextBlock Text="{Binding CountText}" FontSize="11" FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource Accent}" />
+                                                                </Border>
                                                                 <TextBlock Text="·" FontSize="12"
                                                                            Foreground="{DynamicResource TextSecondary}" />
                                                                 <TextBlock Text="{Binding RelativeTime}" FontSize="12"

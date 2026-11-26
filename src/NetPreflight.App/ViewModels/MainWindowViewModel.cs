@@ -3,6 +3,7 @@ using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Material.Icons;
 using NetPreflight.App.Services;
+using NetPreflight.Core;
 using NetPreflight.Core.Models;
 using NetPreflight.Core.Storage;
 
@@ -11,6 +12,8 @@ namespace NetPreflight.App.ViewModels;
 public partial class MainWindowViewModel : ObservableObject
 {
     private Action<string>? _copyItemHandler;
+    private Action<string, bool>? _ignoreToggleHandler;
+    private Action<AdviceAction>? _adviceActionHandler;
 
     public ObservableCollection<CheckItemViewModel> Items { get; } = [];
     public ObservableCollection<CheckItemViewModel> LeftItems { get; } = [];
@@ -28,6 +31,27 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private string _overallState = "Running";
+
+    [ObservableProperty]
+    private int _score;
+
+    [ObservableProperty]
+    private double _scoreSweep = 90;
+
+    [ObservableProperty]
+    private string _scoreText = "…";
+
+    [ObservableProperty]
+    private string _scoreDeltaText = "";
+
+    [ObservableProperty]
+    private bool _hasScoreDelta;
+
+    [ObservableProperty]
+    private bool _isScoreDeltaUp;
+
+    [ObservableProperty]
+    private bool _isScoreDeltaDown;
 
     [ObservableProperty]
     private string _countdownText = "";
@@ -52,6 +76,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private int _warnCount;
+
+    [ObservableProperty]
+    private int _ignoredCount;
 
     [ObservableProperty]
     private int _failCount;
@@ -131,15 +158,37 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isHistoryEmpty = true;
 
+    [ObservableProperty]
+    private bool _isMonitorEnabled = true;
+
+    [ObservableProperty]
+    private int _monitorIntervalMin = 5;
+
+    [ObservableProperty]
+    private string _monitorLastProbeText = "尚未探测";
+
+    [ObservableProperty]
+    private string _monitorStatusText = "监测待命中";
+
     public string PreviousIp { get; private set; } = "";
     public string PreviousCountry { get; private set; } = "";
+    public int? PreviousScore { get; private set; }
     public IReadOnlyList<string> UnsupportedCountries { get; set; } = AppConfig.DefaultUnsupportedCountries;
+    public List<string> IgnoredCheckIds { get; private set; } = [];
 
     public bool IsOverallRunning => OverallState == "Running";
     public bool IsOverallGreen => OverallState == "Green";
     public bool IsOverallYellow => OverallState == "Yellow";
     public bool IsOverallRed => OverallState == "Red";
     public bool CanLaunchOrRecheck => !IsBusy;
+
+    public string MonitorPillText => IsMonitorEnabled
+        ? $"后台监测中 ({MonitorIntervalMin}分钟)"
+        : "后台监测已暂停";
+
+    public string MonitorPillTooltip => IsMonitorEnabled
+        ? $"{MonitorStatusText} · 上次：{MonitorLastProbeText}（点击暂停或恢复）"
+        : "后台监测已暂停，点击重新开启";
 
     public MainWindowViewModel() : this(null)
     {
@@ -154,6 +203,12 @@ public partial class MainWindowViewModel : ObservableObject
     public void SetCopyItemHandler(Action<string> handler)
     {
         _copyItemHandler = handler;
+    }
+
+    public void SetActionHandlers(Action<string, bool> ignoreToggleHandler, Action<AdviceAction> adviceActionHandler)
+    {
+        _ignoreToggleHandler = ignoreToggleHandler;
+        _adviceActionHandler = adviceActionHandler;
     }
 
     private void InitializeFixedItems()
@@ -175,7 +230,13 @@ public partial class MainWindowViewModel : ObservableObject
         for (var i = 0; i < defs.Length; i++)
         {
             var (id, title, icon) = defs[i];
-            var vm = new CheckItemViewModel(id, title, icon, txt => _copyItemHandler?.Invoke(txt));
+            var vm = new CheckItemViewModel(
+                id,
+                title,
+                icon,
+                txt => _copyItemHandler?.Invoke(txt),
+                (itemId, ignored) => _ignoreToggleHandler?.Invoke(itemId, ignored),
+                action => _adviceActionHandler?.Invoke(action));
             Items.Add(vm);
             if (i % 2 == 0)
                 LeftItems.Add(vm);
@@ -204,16 +265,37 @@ public partial class MainWindowViewModel : ObservableObject
             item.EnableAnimations = value;
     }
 
+    partial void OnIsMonitorEnabledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(MonitorPillText));
+        OnPropertyChanged(nameof(MonitorPillTooltip));
+    }
+
+    partial void OnMonitorIntervalMinChanged(int value)
+    {
+        OnPropertyChanged(nameof(MonitorPillText));
+        OnPropertyChanged(nameof(MonitorPillTooltip));
+    }
+
+    partial void OnMonitorLastProbeTextChanged(string value) => OnPropertyChanged(nameof(MonitorPillTooltip));
+    partial void OnMonitorStatusTextChanged(string value) => OnPropertyChanged(nameof(MonitorPillTooltip));
+
     public void ResetForRun(
         string previousIp = "",
         string previousCountry = "",
         IReadOnlyList<string>? unsupportedCountries = null,
-        bool enableAnimations = true)
+        bool enableAnimations = true,
+        IReadOnlyCollection<string>? ignoredChecks = null,
+        int? previousScore = null)
     {
         PreviousIp = previousIp?.Trim() ?? "";
         PreviousCountry = previousCountry?.Trim().ToUpperInvariant() ?? "";
+        PreviousScore = previousScore;
         if (unsupportedCountries is not null)
             UnsupportedCountries = unsupportedCountries;
+        IgnoredCheckIds = ignoredChecks is { Count: > 0 }
+            ? ignoredChecks.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : [];
         EnableAnimations = enableAnimations;
 
         foreach (var item in Items)
@@ -221,10 +303,9 @@ public partial class MainWindowViewModel : ObservableObject
             item.Result = null;
             item.IsExpanded = false;
             item.EnableAnimations = enableAnimations;
-            item.State = CheckItemState.Pending;
+            item.IsIgnored = IgnoredCheckIds.Contains(item.Id, StringComparer.OrdinalIgnoreCase);
+            item.State = CheckItemState.Running;
         }
-        if (Items.Count > 0)
-            Items[0].State = CheckItemState.Running;
 
         CompletedCount = 0;
         ProgressValue = 0;
@@ -234,13 +315,22 @@ public partial class MainWindowViewModel : ObservableObject
 
         PassCount = 0;
         WarnCount = 0;
+        IgnoredCount = 0;
         FailCount = 0;
         SkipCount = 0;
 
         OverallState = "Running";
         OverallText = "正在检测…";
-        OverallSubtitle = "正在全面体检网络出口与环境风险…";
+        OverallSubtitle = "正在并发体检网络出口与环境风险…";
         OverallIconKind = MaterialIconKind.Loading;
+
+        Score = 0;
+        ScoreSweep = 90;
+        ScoreText = "…";
+        ScoreDeltaText = "";
+        HasScoreDelta = false;
+        IsScoreDeltaUp = false;
+        IsScoreDeltaDown = false;
 
         ExitIp = "—";
         ExitCountryCode = "";
@@ -273,6 +363,9 @@ public partial class MainWindowViewModel : ObservableObject
             OverallText = "✖ 检测异常";
             OverallSubtitle = r.Summary;
             OverallIconKind = MaterialIconKind.CloseCircle;
+            Score = 0;
+            ScoreSweep = 0;
+            ScoreText = "0";
             return;
         }
 
@@ -280,28 +373,32 @@ public partial class MainWindowViewModel : ObservableObject
         if (item is not null)
         {
             item.Result = r;
+            item.IsIgnored = r.Status == CheckStatus.Warn &&
+                             IgnoredCheckIds.Contains(r.Id, StringComparer.OrdinalIgnoreCase);
             item.State = CheckItemState.Done;
         }
 
-        var nextPending = Items.FirstOrDefault(x => x.State == CheckItemState.Pending);
-        if (nextPending is not null && Items.All(x => x.State != CheckItemState.Running))
-        {
-            nextPending.State = CheckItemState.Running;
-        }
-
-        CompletedCount = Items.Count(x => x.IsDone);
-        ProgressValue = TotalCount > 0 ? CompletedCount * 100.0 / TotalCount : 100.0;
-        ProgressText = $"正在检测 {CompletedCount}/{TotalCount}";
-
-        PassCount = Items.Count(x => x.IsPass);
-        WarnCount = Items.Count(x => x.IsWarn);
-        FailCount = Items.Count(x => x.IsFail);
-        SkipCount = Items.Count(x => x.IsSkip);
+        UpdateCounters();
 
         if (string.Equals(r.Id, "ip", StringComparison.OrdinalIgnoreCase) && r.Meta is not null)
         {
             ApplyExitIpMeta(r.Meta, countryNameResolver, flagResolver);
         }
+    }
+
+    private void UpdateCounters()
+    {
+        CompletedCount = Items.Count(x => x.IsDone);
+        ProgressValue = TotalCount > 0 ? CompletedCount * 100.0 / TotalCount : 100.0;
+        ProgressText = IsScanning
+            ? $"正在检测 {CompletedCount}/{TotalCount}"
+            : $"已完成 {CompletedCount}/{TotalCount}";
+
+        PassCount = Items.Count(x => x.IsPass);
+        WarnCount = Items.Count(x => x.IsUnignoredWarn);
+        IgnoredCount = Items.Count(x => x.IsEffectiveIgnored);
+        FailCount = Items.Count(x => x.IsFail);
+        SkipCount = Items.Count(x => x.IsSkip);
     }
 
     private void ApplyExitIpMeta(
@@ -388,31 +485,88 @@ public partial class MainWindowViewModel : ObservableObject
         };
         var demoIpResult = CheckResult.Create("ip", "出口 IP", CheckStatus.Pass, "162.218.65.161 · 示例节点");
         ApplyResult(demoIpResult with { Meta = meta });
-        FinishRun(IsUnsupportedRegion ? Overall.Red : (IsCountryChanged ? Overall.Yellow : Overall.Green));
+        FinishRun(IsUnsupportedRegion ? Overall.Red : (IsCountryChanged ? Overall.Yellow : Overall.Green), previousScore: 88);
     }
 
-    public void FinishRun(Overall overall)
+    public void FinishRun(Overall overall, int? previousScore = null)
     {
+        if (previousScore.HasValue)
+            PreviousScore = previousScore;
+
         IsScanning = false;
         IsBusy = false;
         ProgressValue = 100;
-        ProgressText = $"已完成 {CompletedCount}/{TotalCount}";
+        UpdateCounters();
+        ApplyOverallSummary(overall, PreviousScore);
+    }
+
+    public Overall RecomputeOverall(IReadOnlyCollection<string> ignoredChecks)
+    {
+        IgnoredCheckIds = ignoredChecks.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var item in Items)
+        {
+            if (item.IsDone)
+            {
+                item.IsIgnored = item.Result?.Status == CheckStatus.Warn &&
+                                 IgnoredCheckIds.Contains(item.Id, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        UpdateCounters();
+        var doneResults = Items.Where(x => x.Result is not null).Select(x => x.Result!).ToList();
+        var overall = Verdicts.GetOverall(doneResults, IgnoredCheckIds);
+        ApplyOverallSummary(overall, PreviousScore);
+        return overall;
+    }
+
+    private void ApplyOverallSummary(Overall overall, int? previousScore)
+    {
+        var doneResults = Items.Where(x => x.Result is not null).Select(x => x.Result!).ToList();
+        var score = doneResults.Count > 0 ? Verdicts.ComputeScore(doneResults, IgnoredCheckIds) : 100;
+        Score = score;
+        ScoreSweep = score >= 100 ? 359.9 : Math.Clamp(score * 3.6, 0, 359.9);
+        ScoreText = score.ToString();
+
+        if (previousScore.HasValue)
+        {
+            var delta = score - previousScore.Value;
+            HasScoreDelta = true;
+            IsScoreDeltaUp = delta > 0;
+            IsScoreDeltaDown = delta < 0;
+            ScoreDeltaText = delta switch
+            {
+                > 0 => $"较上次 +{delta}",
+                < 0 => $"较上次 {delta}",
+                _ => "与上次持平"
+            };
+        }
+        else
+        {
+            HasScoreDelta = false;
+            IsScoreDeltaUp = false;
+            IsScoreDeltaDown = false;
+            ScoreDeltaText = "";
+        }
+
+        var extraParts = new List<string>();
+        if (IgnoredCount > 0) extraParts.Add($"已忽略 {IgnoredCount} 项");
+        if (SkipCount > 0) extraParts.Add($"{SkipCount} 项已跳过");
+        var extraSuffix = extraParts.Count > 0 ? $"（{string.Join("，", extraParts)}）" : "";
 
         switch (overall)
         {
             case Overall.Green:
                 OverallState = "Green";
                 OverallText = "环境良好";
-                OverallSubtitle = SkipCount > 0
-                    ? $"通过 {PassCount} 项（{SkipCount} 项已跳过），可以放心启动"
+                OverallSubtitle = extraParts.Count > 0
+                    ? $"通过 {PassCount} 项{extraSuffix}，可以放心启动"
                     : "全部检测通过，可以放心启动";
                 OverallIconKind = MaterialIconKind.CheckCircle;
                 break;
             case Overall.Yellow:
                 OverallState = "Yellow";
                 OverallText = "存在风险";
-                OverallSubtitle = $"{TotalCount} 项检测中 {WarnCount} 项需要注意" +
-                                  (SkipCount > 0 ? $"，{SkipCount} 项已跳过" : "");
+                OverallSubtitle = $"{TotalCount} 项检测中 {WarnCount} 项需要注意{extraSuffix}";
                 OverallIconKind = MaterialIconKind.AlertCircle;
                 break;
             default:
@@ -455,35 +609,42 @@ public partial class MainWindowViewModel : ObservableObject
         var resolveName = countryNameResolver ?? FlagService.GetCountryName;
         var resolveFlag = flagResolver ?? FlagService.GetFlag;
 
-        var parsed = entries
+        var chronological = entries
             .Where(e => !string.IsNullOrWhiteSpace(e.Ip))
-            .Select(e =>
-            {
-                _ = DateTimeOffset.TryParse(e.Time, out var dt);
-                return (Time: dt, Ip: e.Ip.Trim(), Country: (e.Country ?? "").Trim().ToUpperInvariant(), Asn: e.Asn ?? "");
-            })
-            .OrderBy(x => x.Time)
+            .OrderBy(e => DateTimeOffset.TryParse(e.Time, out var dt) ? dt : DateTimeOffset.MinValue)
             .ToList();
 
-        var rowsChronological = new List<HistoryRowViewModel>(parsed.Count);
-        for (var i = 0; i < parsed.Count; i++)
+        var groups = HistoryStats.GroupConsecutive(chronological);
+
+        var rowsChronological = new List<HistoryRowViewModel>(groups.Count);
+        for (var i = 0; i < groups.Count; i++)
         {
-            var cur = parsed[i];
+            var g = groups[i];
             var isCountryChange = i > 0 &&
-                !string.IsNullOrEmpty(cur.Country) &&
-                !string.IsNullOrEmpty(parsed[i - 1].Country) &&
-                !string.Equals(cur.Country, parsed[i - 1].Country, StringComparison.OrdinalIgnoreCase);
+                !string.IsNullOrEmpty(g.Country) &&
+                !string.IsNullOrEmpty(groups[i - 1].Country) &&
+                !string.Equals(g.Country, groups[i - 1].Country, StringComparison.OrdinalIgnoreCase);
+
+            var timeDisplay = g.LastTime != default
+                ? g.LastTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                : g.LastTimeText;
+            var rel = g.LastTime != default ? FormatRelativeTime(g.LastTime, now) : "";
+            var rangeText = g.Count > 1
+                ? $"首次 {FormatCompactTime(g.FirstTime, g.FirstTimeText)} → 最近 {FormatCompactTime(g.LastTime, g.LastTimeText)}"
+                : timeDisplay;
 
             rowsChronological.Add(new HistoryRowViewModel
             {
-                TimeDisplay = cur.Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
-                RelativeTime = FormatRelativeTime(cur.Time, now),
-                Ip = cur.Ip,
-                CountryCode = cur.Country,
-                CountryName = !string.IsNullOrEmpty(cur.Country) ? resolveName(cur.Country) : "",
-                Asn = cur.Asn,
+                TimeDisplay = timeDisplay,
+                RelativeTime = rel,
+                RangeText = rangeText,
+                Count = g.Count,
+                Ip = g.Ip,
+                CountryCode = g.Country,
+                CountryName = !string.IsNullOrEmpty(g.Country) ? resolveName(g.Country) : "",
+                Asn = g.Asn,
                 IsCountryChange = isCountryChange,
-                CountryFlag = !string.IsNullOrEmpty(cur.Country) ? resolveFlag(cur.Country) : null
+                CountryFlag = !string.IsNullOrEmpty(g.Country) ? resolveFlag(g.Country) : null
             });
         }
 
@@ -495,6 +656,8 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 TimeDisplay = row.TimeDisplay,
                 RelativeTime = row.RelativeTime,
+                RangeText = row.RangeText,
+                Count = row.Count,
                 Ip = row.Ip,
                 CountryCode = row.CountryCode,
                 CountryName = row.CountryName,
@@ -505,6 +668,9 @@ public partial class MainWindowViewModel : ObservableObject
             });
         }
     }
+
+    private static string FormatCompactTime(DateTimeOffset dt, string fallback) =>
+        dt != default ? dt.ToLocalTime().ToString("MM-dd HH:mm") : fallback;
 
     public static string FormatRelativeTime(DateTimeOffset time, DateTimeOffset now)
     {

@@ -269,4 +269,46 @@ public class VerdictsTests
         Assert.Equal("http://x:1", pxCodeEnv.Effective);
         Assert.Equal("env", pxCodeEnv.Source);
     }
+
+    // 14. Ignored checks & health score (5 cases)
+    [Fact]
+    public void GetOverall_IgnoresOnlyWarn_NeverIgnoresFail()
+    {
+        var rPass = CheckResult.Create("proxy", "代理配置", CheckStatus.Pass, "ok");
+        var rWarn = CheckResult.Create("iptype", "IP 类型", CheckStatus.Warn, "datacenter");
+        var rFail = CheckResult.Create("region", "地区支持", CheckStatus.Fail, "CN");
+
+        Assert.Equal(Overall.Yellow, Verdicts.GetOverall([rPass, rWarn]));
+        Assert.Equal(Overall.Green, Verdicts.GetOverall([rPass, rWarn], ["iptype"]));
+        Assert.Equal(Overall.Red, Verdicts.GetOverall([rPass, rWarn, rFail], ["iptype", "region"]));
+    }
+
+    [Fact]
+    public void ComputeScore_AppliesPenaltiesCapsFloorAndIgnores()
+    {
+        var allPass = Enumerable.Range(0, 10)
+            .Select(i => CheckResult.Create($"p{i}", "n", CheckStatus.Pass, "ok"))
+            .ToList();
+        Assert.Equal(100, Verdicts.ComputeScore(allPass));
+
+        var sixSkips = Enumerable.Range(0, 6)
+            .Select(i => CheckResult.Create($"s{i}", "n", CheckStatus.Skip, "skip"))
+            .Concat(Enumerable.Range(0, 4).Select(i => CheckResult.Create($"p{i}", "n", CheckStatus.Pass, "ok")));
+        Assert.Equal(90, Verdicts.ComputeScore(sixSkips));
+
+        var oneWarn = allPass.Skip(1)
+            .Append(CheckResult.Create("iptype", "IP 类型", CheckStatus.Warn, "warn"))
+            .ToList();
+        Assert.Equal(89, Verdicts.ComputeScore(oneWarn));
+        Assert.Equal(100, Verdicts.ComputeScore(oneWarn, ["iptype"]));
+
+        var oneFail = allPass.Skip(1)
+            .Append(CheckResult.Create("region", "地区支持", CheckStatus.Fail, "fail"))
+            .ToList();
+        Assert.Equal(59, Verdicts.ComputeScore(oneFail, ["region"]));
+
+        var fiveFails = Enumerable.Range(0, 5)
+            .Select(i => CheckResult.Create($"f{i}", "n", CheckStatus.Fail, "fail"));
+        Assert.Equal(0, Verdicts.ComputeScore(fiveFails));
+    }
 }

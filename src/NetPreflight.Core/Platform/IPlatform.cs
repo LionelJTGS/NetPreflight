@@ -21,4 +21,5 @@ public interface IPlatform
     string? FindClaudeCode(string command);
     LaunchResult LaunchClaudeCode(string claudePath, string args, string workDir, string? injectProxy, bool useWindowsTerminal);
     void OpenFile(string path);
+    bool OpenSystemSettings(AdviceAction action);
 }
