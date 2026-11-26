@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="NetPreflight.App.Views.MessageDialog"
+        MinWidth="380" MaxWidth="540"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="#F5F7FA"
+        FontFamily="Microsoft YaHei UI, PingFang SC, Segoe UI, Inter">
+    <Grid Margin="18" RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0" MaxHeight="340" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="MessageText"
+                       TextWrapping="Wrap"
+                       FontSize="13"
+                       LineHeight="20"
+                       Foreground="#263238" />
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,16,0,0">
+            <Button x:Name="SecondaryButton" MinWidth="88" Height="32" IsVisible="False" />
+            <Button x:Name="CancelButton" MinWidth="88" Height="32" IsVisible="False" />
+            <Button x:Name="PrimaryButton" MinWidth="88" Height="32"
+                    Background="#1565C0" Foreground="White" />
+        </StackPanel>
+    </Grid>
+</Window>

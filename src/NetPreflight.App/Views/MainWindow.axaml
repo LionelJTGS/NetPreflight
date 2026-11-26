@@ -1,0 +1,143 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NetPreflight.App.ViewModels"
+        xmlns:models="using:NetPreflight.Core.Models"
+        xmlns:conv="using:NetPreflight.App.Converters"
+        x:Class="NetPreflight.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="AI 网络环境自检"
+        Icon="avares://NetPreflight.App/Assets/app.ico"
+        Width="840" Height="620"
+        MinWidth="740" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="#F5F7FA"
+        FontFamily="Microsoft YaHei UI, PingFang SC, Segoe UI, Inter">
+    <Window.Resources>
+        <conv:HexToBrushConverter x:Key="HexToBrush" />
+    </Window.Resources>
+    <Grid Margin="14" RowDefinitions="Auto,*,130,Auto">
+
+        <!-- 顶部综合状态横幅 -->
+        <Border x:Name="OverallBanner" Grid.Row="0"
+                CornerRadius="8" Padding="14,10" Margin="0,0,0,10"
+                Background="{Binding BannerBackground}"
+                BorderBrush="{Binding BannerBorder}"
+                BorderThickness="1">
+            <DockPanel LastChildFill="True">
+                <TextBlock x:Name="CountdownText"
+                           DockPanel.Dock="Right"
+                           VerticalAlignment="Center"
+                           FontSize="13"
+                           Foreground="#455A64"
+                           Margin="12,0,0,0"
+                           Text="{Binding CountdownText}" />
+                <TextBlock x:Name="OverallText"
+                           VerticalAlignment="Center"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="{Binding BannerForeground}"
+                           Text="{Binding OverallText}" />
+            </DockPanel>
+        </Border>
+
+        <!-- 中部检测结果列表 -->
+        <Border Grid.Row="1" Margin="0,0,0,10"
+                Background="White" BorderBrush="#CFD8DC" BorderThickness="1" CornerRadius="4">
+            <Grid RowDefinitions="Auto,*">
+                <Border Grid.Row="0" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="8,6">
+                    <Grid ColumnDefinitions="54,130,*">
+                        <TextBlock Grid.Column="0" Text="状态" FontWeight="SemiBold" FontSize="12" Foreground="#475569" HorizontalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="检测项" FontWeight="SemiBold" FontSize="12" Foreground="#475569" />
+                        <TextBlock Grid.Column="2" Text="结果摘要" FontWeight="SemiBold" FontSize="12" Foreground="#475569" />
+                    </Grid>
+                </Border>
+                <ListBox x:Name="ResultList" Grid.Row="1"
+                         Background="White" BorderThickness="0"
+                         ItemsSource="{Binding Results}"
+                         SelectedItem="{Binding SelectedResult, Mode=TwoWay}">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="8,5" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:CheckResult">
+                            <Grid ColumnDefinitions="54,130,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding Icon}"
+                                           Foreground="{Binding Color, Converter={StaticResource HexToBrush}}"
+                                           FontSize="15"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           FontSize="13"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding Summary}"
+                                           FontSize="13"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <!-- 选中项详细说明 -->
+        <TextBox x:Name="DetailBox" Grid.Row="2"
+                 Margin="0,0,0,10"
+                 IsReadOnly="True"
+                 TextWrapping="Wrap"
+                 AcceptsReturn="True"
+                 Padding="10"
+                 Background="White"
+                 BorderBrush="#CFD8DC"
+                 BorderThickness="1"
+                 FontFamily="Consolas, Menlo, Microsoft YaHei UI"
+                 FontSize="12"
+                 Foreground="#263238"
+                 Text="{Binding DetailText, Mode=OneWay}" />
+
+        <!-- 底部操作栏 -->
+        <Grid Grid.Row="3" RowDefinitions="Auto,Auto">
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <TextBlock Text="启动目标：" VerticalAlignment="Center" FontSize="13" Foreground="#37474F" Margin="0,0,6,0" />
+                <ComboBox x:Name="TargetBox" Width="140" Height="30" Margin="0,0,14,0" VerticalContentAlignment="Center">
+                    <ComboBoxItem Content="Claude 桌面版" Tag="desktop" />
+                    <ComboBoxItem Content="Claude Code" Tag="code" />
+                </ComboBox>
+                <TextBlock Text="工作目录：" VerticalAlignment="Center" FontSize="13" Foreground="#37474F" Margin="0,0,6,0" />
+                <Button x:Name="BrowseBtn" DockPanel.Dock="Right" Content="浏览..." Width="74" Height="30" Margin="8,0,0,0"
+                        IsEnabled="{Binding IsCodeTarget}" />
+                <TextBox x:Name="WorkDirBox" Height="30" VerticalContentAlignment="Center" Padding="6,0"
+                         Background="White" BorderBrush="#CFD8DC" BorderThickness="1" FontSize="12"
+                         Text="{Binding WorkDir, Mode=TwoWay}"
+                         IsEnabled="{Binding IsCodeTarget}" />
+            </DockPanel>
+
+            <DockPanel Grid.Row="1">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="RecheckBtn" Content="重新检测" Width="92" Height="34"
+                            IsEnabled="{Binding CanLaunchOrRecheck}" />
+                    <Button x:Name="CopyBtn" Content="复制报告" Width="92" Height="34" />
+                    <Button x:Name="ConfigBtn" Content="打开配置" Width="92" Height="34" />
+                    <Button x:Name="AboutBtn" Content="关于" Width="72" Height="34" />
+                    <Button x:Name="CancelAutoBtn" Content="取消自动启动" Width="110" Height="34"
+                            IsVisible="{Binding IsCountdownVisible}" />
+                </StackPanel>
+                <Button x:Name="LaunchBtn" DockPanel.Dock="Right"
+                        Content="{Binding LaunchButtonText}"
+                        Width="160" Height="34"
+                        FontWeight="SemiBold"
+                        Background="#1565C0"
+                        Foreground="White"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        IsEnabled="{Binding CanLaunchOrRecheck}" />
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>
