@@ -9,6 +9,8 @@ public sealed record CheckResult(
     string Color,
     string Icon = "●")
 {
+    public IReadOnlyDictionary<string, string>? Meta { get; init; }
+
     public static CheckResult Create(string id, string name, CheckStatus status, string summary, string detail = "")
     {
         var color = status switch

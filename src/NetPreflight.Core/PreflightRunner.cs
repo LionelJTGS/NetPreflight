@@ -192,14 +192,31 @@ public sealed partial class PreflightRunner
                     $"ASN: {asnRaw}"
                 });
 
+                var ipApiCCVal = root.HasValue ? GetJsonString(root.Value, "countryCode") : "";
+                var countryCodeMeta = !string.IsNullOrWhiteSpace(traceLoc)
+                    ? traceLoc.Trim().ToUpperInvariant()
+                    : ipApiCCVal.Trim().ToUpperInvariant();
+
+                var meta = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["ip"] = exitIp,
+                    ["country"] = country,
+                    ["countryCode"] = countryCodeMeta,
+                    ["city"] = city,
+                    ["isp"] = isp,
+                    ["asn"] = asnCode,
+                    ["colo"] = traceColo,
+                    ["traceSource"] = traceSource
+                };
+
                 if (!string.IsNullOrWhiteSpace(generalIp) && !string.Equals(generalIp, exitIp, StringComparison.OrdinalIgnoreCase))
                 {
                     r2 = CheckResult.Create("ip", "出口 IP", CheckStatus.Warn,
-                        $"{summary}（提示：存在规则分流，通用出口为 {generalIp}）", detail);
+                        $"{summary}（提示：存在规则分流，通用出口为 {generalIp}）", detail) with { Meta = meta };
                 }
                 else
                 {
-                    r2 = CheckResult.Create("ip", "出口 IP", CheckStatus.Pass, summary, detail);
+                    r2 = CheckResult.Create("ip", "出口 IP", CheckStatus.Pass, summary, detail) with { Meta = meta };
                 }
             }
         }

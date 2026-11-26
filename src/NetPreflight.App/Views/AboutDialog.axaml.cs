@@ -9,8 +9,8 @@ public partial class AboutDialog : Window
     public AboutDialog()
     {
         InitializeComponent();
-        var ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
-        VersionText.Text = $"版本：{ver}（跨平台 .NET 10 + Avalonia）";
+        var ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.1.0";
+        VersionText.Text = $"版本：{ver} · 跨平台 .NET 10 + Avalonia";
         CloseBtn.Click += (_, _) => Close();
     }
 
@@ -37,6 +37,6 @@ public partial class AboutDialog : Window
 
         await MessageDialog.ShowAsync(this, "文件提示",
             $"当前安装包目录未附带 {fileName}，请在项目仓库根目录查看该文档。",
-            "确定");
+            "确定", kind: DialogKind.Info);
     }
 }

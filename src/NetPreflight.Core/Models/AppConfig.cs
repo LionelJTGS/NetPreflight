@@ -24,6 +24,8 @@ public sealed class AppConfig
     public int? LatencyWarnMs { get; set; } = 1500;
     public List<string>? StunServers { get; set; } = [.. DefaultStunServers];
     public bool? WebrtcFailOnUnsupported { get; set; } = true;
+    public bool? MinimizeToTray { get; set; } = true;
+    public bool? EnableAnimations { get; set; } = true;
 
     public static AppConfig CreateDefault() => new();
 
@@ -47,6 +49,8 @@ public sealed class AppConfig
         LatencyWarnMs = LatencyWarnMs is > 0 ? LatencyWarnMs : 1500;
         StunServers = StunServers is { Count: > 0 } ? StunServers : [.. DefaultStunServers];
         WebrtcFailOnUnsupported ??= true;
+        MinimizeToTray ??= true;
+        EnableAnimations ??= true;
         return this;
     }
 

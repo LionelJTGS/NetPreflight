@@ -1,143 +1,710 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:NetPreflight.App.ViewModels"
-        xmlns:models="using:NetPreflight.Core.Models"
-        xmlns:conv="using:NetPreflight.App.Converters"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="NetPreflight.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="AI 网络环境自检"
         Icon="avares://NetPreflight.App/Assets/app.ico"
-        Width="840" Height="620"
-        MinWidth="740" MinHeight="520"
+        Width="1000" Height="740"
+        MinWidth="880" MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="#F5F7FA"
+        Background="{DynamicResource AppBackground}"
         FontFamily="Microsoft YaHei UI, PingFang SC, Segoe UI, Inter">
-    <Window.Resources>
-        <conv:HexToBrushConverter x:Key="HexToBrush" />
-    </Window.Resources>
-    <Grid Margin="14" RowDefinitions="Auto,*,130,Auto">
+    <Grid>
+        <!-- 主界面框架 -->
+        <Grid RowDefinitions="Auto,*,Auto">
 
-        <!-- 顶部综合状态横幅 -->
-        <Border x:Name="OverallBanner" Grid.Row="0"
-                CornerRadius="8" Padding="14,10" Margin="0,0,0,10"
-                Background="{Binding BannerBackground}"
-                BorderBrush="{Binding BannerBorder}"
-                BorderThickness="1">
-            <DockPanel LastChildFill="True">
-                <TextBlock x:Name="CountdownText"
-                           DockPanel.Dock="Right"
-                           VerticalAlignment="Center"
-                           FontSize="13"
-                           Foreground="#455A64"
-                           Margin="12,0,0,0"
-                           Text="{Binding CountdownText}" />
-                <TextBlock x:Name="OverallText"
-                           VerticalAlignment="Center"
-                           FontSize="17"
-                           FontWeight="SemiBold"
-                           Foreground="{Binding BannerForeground}"
-                           Text="{Binding OverallText}" />
-            </DockPanel>
-        </Border>
-
-        <!-- 中部检测结果列表 -->
-        <Border Grid.Row="1" Margin="0,0,0,10"
-                Background="White" BorderBrush="#CFD8DC" BorderThickness="1" CornerRadius="4">
-            <Grid RowDefinitions="Auto,*">
-                <Border Grid.Row="0" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="8,6">
-                    <Grid ColumnDefinitions="54,130,*">
-                        <TextBlock Grid.Column="0" Text="状态" FontWeight="SemiBold" FontSize="12" Foreground="#475569" HorizontalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="检测项" FontWeight="SemiBold" FontSize="12" Foreground="#475569" />
-                        <TextBlock Grid.Column="2" Text="结果摘要" FontWeight="SemiBold" FontSize="12" Foreground="#475569" />
-                    </Grid>
-                </Border>
-                <ListBox x:Name="ResultList" Grid.Row="1"
-                         Background="White" BorderThickness="0"
-                         ItemsSource="{Binding Results}"
-                         SelectedItem="{Binding SelectedResult, Mode=TwoWay}">
-                    <ListBox.Styles>
-                        <Style Selector="ListBoxItem">
-                            <Setter Property="Padding" Value="8,5" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        </Style>
-                    </ListBox.Styles>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="models:CheckResult">
-                            <Grid ColumnDefinitions="54,130,*">
-                                <TextBlock Grid.Column="0"
-                                           Text="{Binding Icon}"
-                                           Foreground="{Binding Color, Converter={StaticResource HexToBrush}}"
-                                           FontSize="15"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Name}"
-                                           FontSize="13"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding Summary}"
-                                           FontSize="13"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </Grid>
-        </Border>
-
-        <!-- 选中项详细说明 -->
-        <TextBox x:Name="DetailBox" Grid.Row="2"
-                 Margin="0,0,0,10"
-                 IsReadOnly="True"
-                 TextWrapping="Wrap"
-                 AcceptsReturn="True"
-                 Padding="10"
-                 Background="White"
-                 BorderBrush="#CFD8DC"
-                 BorderThickness="1"
-                 FontFamily="Consolas, Menlo, Microsoft YaHei UI"
-                 FontSize="12"
-                 Foreground="#263238"
-                 Text="{Binding DetailText, Mode=OneWay}" />
-
-        <!-- 底部操作栏 -->
-        <Grid Grid.Row="3" RowDefinitions="Auto,Auto">
-            <DockPanel Grid.Row="0" Margin="0,0,0,10">
-                <TextBlock Text="启动目标：" VerticalAlignment="Center" FontSize="13" Foreground="#37474F" Margin="0,0,6,0" />
-                <ComboBox x:Name="TargetBox" Width="140" Height="30" Margin="0,0,14,0" VerticalContentAlignment="Center">
-                    <ComboBoxItem Content="Claude 桌面版" Tag="desktop" />
-                    <ComboBoxItem Content="Claude Code" Tag="code" />
-                </ComboBox>
-                <TextBlock Text="工作目录：" VerticalAlignment="Center" FontSize="13" Foreground="#37474F" Margin="0,0,6,0" />
-                <Button x:Name="BrowseBtn" DockPanel.Dock="Right" Content="浏览..." Width="74" Height="30" Margin="8,0,0,0"
-                        IsEnabled="{Binding IsCodeTarget}" />
-                <TextBox x:Name="WorkDirBox" Height="30" VerticalContentAlignment="Center" Padding="6,0"
-                         Background="White" BorderBrush="#CFD8DC" BorderThickness="1" FontSize="12"
-                         Text="{Binding WorkDir, Mode=TwoWay}"
-                         IsEnabled="{Binding IsCodeTarget}" />
-            </DockPanel>
-
-            <DockPanel Grid.Row="1">
-                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="RecheckBtn" Content="重新检测" Width="92" Height="34"
-                            IsEnabled="{Binding CanLaunchOrRecheck}" />
-                    <Button x:Name="CopyBtn" Content="复制报告" Width="92" Height="34" />
-                    <Button x:Name="ConfigBtn" Content="打开配置" Width="92" Height="34" />
-                    <Button x:Name="AboutBtn" Content="关于" Width="72" Height="34" />
-                    <Button x:Name="CancelAutoBtn" Content="取消自动启动" Width="110" Height="34"
-                            IsVisible="{Binding IsCountdownVisible}" />
+            <!-- 1. 顶部 Header -->
+            <Grid Grid.Row="0" Margin="20,16,20,6" ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource Accent}">
+                        <mi:MaterialIcon Kind="ShieldCheck" Width="22" Height="22" Foreground="White"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="AI 网络环境自检" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="启动 Claude 前的网络环境体检" FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
                 </StackPanel>
-                <Button x:Name="LaunchBtn" DockPanel.Dock="Right"
-                        Content="{Binding LaunchButtonText}"
-                        Width="160" Height="34"
-                        FontWeight="SemiBold"
-                        Background="#1565C0"
-                        Foreground="White"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        IsEnabled="{Binding CanLaunchOrRecheck}" />
-            </DockPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <!-- 分段切换开关 -->
+                    <Border Background="{DynamicResource CardBackground}"
+                            BorderBrush="{DynamicResource CardBorder}"
+                            BorderThickness="1" CornerRadius="8" Padding="3">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <RadioButton x:Name="TargetDesktopBtn"
+                                         Classes="segment"
+                                         GroupName="Target"
+                                         Content="Claude 桌面版" />
+                            <RadioButton x:Name="TargetCodeBtn"
+                                         Classes="segment"
+                                         GroupName="Target"
+                                         Content="Claude Code" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="ConfigBtn" Classes="icon" ToolTip.Tip="打开配置文件">
+                        <mi:MaterialIcon Kind="CogOutline" Width="19" Height="19" />
+                    </Button>
+                    <Button x:Name="AboutBtn" Classes="icon" ToolTip.Tip="关于">
+                        <mi:MaterialIcon Kind="InformationOutline" Width="19" Height="19" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- 2. 主标签页 -->
+            <TabControl x:Name="MainTabs" Grid.Row="1" Classes="underline" Margin="20,4,20,0" Padding="0">
+                <!-- 标签页 1：环境检测 -->
+                <TabItem Header="环境检测">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,6,4,16">
+                        <StackPanel Spacing="14">
+
+                            <!-- Hero 状态大卡片 -->
+                            <Border x:Name="OverallBanner" Classes="card" RenderTransformOrigin="50%,50%">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <!-- 左侧状态圆环 + 脉冲环 -->
+                                        <Grid Grid.Column="0" Width="80" Height="80" Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <Ellipse x:Name="HeroPulseRing"
+                                                     Width="76" Height="76"
+                                                     StrokeThickness="3"
+                                                     Opacity="0"
+                                                     RenderTransformOrigin="50%,50%"
+                                                     Classes="hero-ring"
+                                                     Classes.running="{Binding IsOverallRunning}"
+                                                     Classes.pass="{Binding IsOverallGreen}"
+                                                     Classes.warn="{Binding IsOverallYellow}"
+                                                     Classes.fail="{Binding IsOverallRed}" />
+                                            <Border Width="72" Height="72" CornerRadius="36"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    Classes="status-bg"
+                                                    Classes.running="{Binding IsOverallRunning}"
+                                                    Classes.pass="{Binding IsOverallGreen}"
+                                                    Classes.warn="{Binding IsOverallYellow}"
+                                                    Classes.fail="{Binding IsOverallRed}">
+                                                <mi:MaterialIcon Kind="{Binding OverallIconKind}"
+                                                                 Width="38" Height="38"
+                                                                 HorizontalAlignment="Center"
+                                                                 VerticalAlignment="Center"
+                                                                 Classes="status-fg"
+                                                                 Classes.spin="{Binding IsOverallRunning}"
+                                                                 Classes.running="{Binding IsOverallRunning}"
+                                                                 Classes.pass="{Binding IsOverallGreen}"
+                                                                 Classes.warn="{Binding IsOverallYellow}"
+                                                                 Classes.fail="{Binding IsOverallRed}" />
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- 中间结论与出口标签 Chips -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" Margin="0,0,16,0">
+                                            <TextBlock x:Name="OverallText"
+                                                       Text="{Binding OverallText}"
+                                                       FontSize="20" FontWeight="SemiBold"
+                                                       Classes="status-fg"
+                                                       Classes.running="{Binding IsOverallRunning}"
+                                                       Classes.pass="{Binding IsOverallGreen}"
+                                                       Classes.warn="{Binding IsOverallYellow}"
+                                                       Classes.fail="{Binding IsOverallRed}" />
+                                            <TextBlock Text="{Binding OverallSubtitle}"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource TextSecondary}"
+                                                       TextWrapping="Wrap" />
+
+                                            <!-- 出口信息 Chips -->
+                                            <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                <!-- 出口 IP -->
+                                                <Border Background="{DynamicResource SubtleSurface}"
+                                                        CornerRadius="6" Padding="8,4" Margin="0,0,8,6">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <mi:MaterialIcon Kind="Web" Width="14" Height="14"
+                                                                         Foreground="{DynamicResource Accent}" />
+                                                        <TextBlock Text="{Binding ExitIp}" FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- 归属地 + 国家小国旗 -->
+                                                <Border Background="{DynamicResource SubtleSurface}"
+                                                        CornerRadius="6" Padding="8,4" Margin="0,0,8,6">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <Border x:Name="HeroFlagBox"
+                                                                Width="28" Height="19" CornerRadius="3"
+                                                                BorderBrush="{DynamicResource CardBorder}"
+                                                                BorderThickness="1"
+                                                                ClipToBounds="True"
+                                                                IsVisible="{Binding HasExitFlag}"
+                                                                RenderTransformOrigin="50%,50%">
+                                                            <Image Source="{Binding ExitFlag}" Stretch="UniformToFill" />
+                                                        </Border>
+                                                        <mi:MaterialIcon Kind="MapMarkerRadius" Width="14" Height="14"
+                                                                         IsVisible="{Binding !HasExitFlag}"
+                                                                         Foreground="{DynamicResource TextSecondary}" />
+                                                        <TextBlock Text="{Binding ExitLocation}" FontSize="12"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                    </StackPanel>
+                                                </Border>
+
+                                                <!-- ISP -->
+                                                <Border Background="{DynamicResource SubtleSurface}"
+                                                        CornerRadius="6" Padding="8,4" Margin="0,0,8,6">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <mi:MaterialIcon Kind="ServerNetwork" Width="14" Height="14"
+                                                                         Foreground="{DynamicResource TextSecondary}" />
+                                                        <TextBlock Text="{Binding ExitIsp}" FontSize="12"
+                                                                   MaxWidth="260" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </WrapPanel>
+                                        </StackPanel>
+
+                                        <!-- 右侧 2x2 统计计数 -->
+                                        <Grid Grid.Column="2" ColumnDefinitions="82,82" RowDefinitions="Auto,Auto"
+                                              VerticalAlignment="Center">
+                                            <Border Grid.Row="0" Grid.Column="0" Background="{DynamicResource PassSoft}"
+                                                    CornerRadius="8" Padding="8,6" Margin="0,0,6,6">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding PassCount}" FontSize="20" FontWeight="Bold"
+                                                               HorizontalAlignment="Center" Foreground="{DynamicResource PassBrush}" />
+                                                    <TextBlock Text="通过" FontSize="11" HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource PassBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Row="0" Grid.Column="1" Background="{DynamicResource WarnSoft}"
+                                                    CornerRadius="8" Padding="8,6" Margin="0,0,0,6">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding WarnCount}" FontSize="20" FontWeight="Bold"
+                                                               HorizontalAlignment="Center" Foreground="{DynamicResource WarnBrush}" />
+                                                    <TextBlock Text="警告" FontSize="11" HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource WarnBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource FailSoft}"
+                                                    CornerRadius="8" Padding="8,6" Margin="0,0,6,0">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding FailCount}" FontSize="20" FontWeight="Bold"
+                                                               HorizontalAlignment="Center" Foreground="{DynamicResource FailBrush}" />
+                                                    <TextBlock Text="失败" FontSize="11" HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource FailBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource SkipSoft}"
+                                                    CornerRadius="8" Padding="8,6">
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding SkipCount}" FontSize="20" FontWeight="Bold"
+                                                               HorizontalAlignment="Center" Foreground="{DynamicResource SkipBrush}" />
+                                                    <TextBlock Text="跳过" FontSize="11" HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource SkipBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+
+                                    <!-- 总进度条 -->
+                                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsScanning}">
+                                        <ProgressBar x:Name="ScanProgress"
+                                                     Grid.Column="0"
+                                                     Minimum="0" Maximum="100"
+                                                     Value="{Binding ProgressValue}"
+                                                     Height="5" CornerRadius="3"
+                                                     Foreground="{DynamicResource Accent}"
+                                                     VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding ProgressText}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondary}"
+                                                   Margin="12,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 双列检测卡片区（各自独立垂直流，展开仅撑开所在列） -->
+                            <Grid ColumnDefinitions="*,12,*">
+                                <ItemsControl x:Name="LeftChecks" Grid.Column="0" ItemsSource="{Binding LeftItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="12" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CheckItemViewModel">
+                                            <Border Classes="card check-card"
+                                                    Classes.clickable="{Binding CanExpand}"
+                                                    Classes.anim-on="{Binding EnableAnimations}"
+                                                    Classes.done="{Binding IsDone}"
+                                                    PointerPressed="OnCheckCardPointerPressed">
+                                                <StackPanel Spacing="10">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="18"
+                                                                Margin="0,0,12,0"
+                                                                Classes="status-bg"
+                                                                Classes.pending="{Binding IsPending}"
+                                                                Classes.running="{Binding IsRunning}"
+                                                                Classes.pass="{Binding IsPass}"
+                                                                Classes.warn="{Binding IsWarn}"
+                                                                Classes.fail="{Binding IsFail}"
+                                                                Classes.skip="{Binding IsSkip}">
+                                                            <mi:MaterialIcon Kind="{Binding IconKind}" Width="19" Height="19"
+                                                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                             Classes="status-fg"
+                                                                             Classes.pending="{Binding IsPending}"
+                                                                             Classes.running="{Binding IsRunning}"
+                                                                             Classes.pass="{Binding IsPass}"
+                                                                             Classes.warn="{Binding IsWarn}"
+                                                                             Classes.fail="{Binding IsFail}"
+                                                                             Classes.skip="{Binding IsSkip}" />
+                                                        </Border>
+
+                                                        <TextBlock Grid.Column="1" Text="{Binding Title}"
+                                                                   FontSize="14" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+
+                                                        <Border Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center"
+                                                                Classes="badge badge-pop status-bg"
+                                                                Classes.anim-on="{Binding EnableAnimations}"
+                                                                Classes.done="{Binding IsDone}"
+                                                                Classes.pending="{Binding IsPending}"
+                                                                Classes.running="{Binding IsRunning}"
+                                                                Classes.pass="{Binding IsPass}"
+                                                                Classes.warn="{Binding IsWarn}"
+                                                                Classes.fail="{Binding IsFail}"
+                                                                Classes.skip="{Binding IsSkip}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                                <mi:MaterialIcon Kind="{Binding StatusIconKind}" Width="13" Height="13"
+                                                                                 Classes="status-fg"
+                                                                                 Classes.spin="{Binding IsRunning}"
+                                                                                 Classes.pending="{Binding IsPending}"
+                                                                                 Classes.running="{Binding IsRunning}"
+                                                                                 Classes.pass="{Binding IsPass}"
+                                                                                 Classes.warn="{Binding IsWarn}"
+                                                                                 Classes.fail="{Binding IsFail}"
+                                                                                 Classes.skip="{Binding IsSkip}" />
+                                                                <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                                                                           Classes="status-fg"
+                                                                           Classes.pending="{Binding IsPending}"
+                                                                           Classes.running="{Binding IsRunning}"
+                                                                           Classes.pass="{Binding IsPass}"
+                                                                           Classes.warn="{Binding IsWarn}"
+                                                                           Classes.fail="{Binding IsFail}"
+                                                                           Classes.skip="{Binding IsSkip}" />
+                                                            </StackPanel>
+                                                        </Border>
+
+                                                        <mi:MaterialIcon Grid.Column="3" Kind="ChevronDown" Width="18" Height="18"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding CanExpand}"
+                                                                         Foreground="{DynamicResource TextSecondary}"
+                                                                         Classes="chevron"
+                                                                         Classes.expanded="{Binding IsExpanded}" />
+                                                    </Grid>
+
+                                                    <!-- 骨架屏占位（Pending 时展示） -->
+                                                    <StackPanel Spacing="6" IsVisible="{Binding IsPending}">
+                                                        <Border Classes="skeleton" Height="12" HorizontalAlignment="Stretch" />
+                                                        <Border Classes="skeleton" Height="12" Width="180" HorizontalAlignment="Left" />
+                                                    </StackPanel>
+
+                                                    <!-- 摘要文本 -->
+                                                    <TextBlock Text="{Binding Summary}"
+                                                               IsVisible="{Binding !IsPending}"
+                                                               FontSize="13"
+                                                               LineHeight="19"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextSecondary}" />
+
+                                                    <!-- 展开详情 -->
+                                                    <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
+                                                        <Border Height="1" Background="{DynamicResource CardBorder}" Margin="0,2,0,2" />
+                                                        <SelectableTextBlock Text="{Binding Detail}"
+                                                                             FontFamily="Cascadia Mono, Consolas, Menlo, Microsoft YaHei UI"
+                                                                             FontSize="12"
+                                                                             LineHeight="18"
+                                                                             TextWrapping="Wrap"
+                                                                             Foreground="{DynamicResource TextPrimary}" />
+                                                        <Button Classes="link"
+                                                                Content="复制此项"
+                                                                HorizontalAlignment="Right"
+                                                                Command="{Binding CopyCommand}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <ItemsControl x:Name="RightChecks" Grid.Column="2" ItemsSource="{Binding RightItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="12" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CheckItemViewModel">
+                                            <Border Classes="card check-card"
+                                                    Classes.clickable="{Binding CanExpand}"
+                                                    Classes.anim-on="{Binding EnableAnimations}"
+                                                    Classes.done="{Binding IsDone}"
+                                                    PointerPressed="OnCheckCardPointerPressed">
+                                                <StackPanel Spacing="10">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                                        <Border Grid.Column="0" Width="36" Height="36" CornerRadius="18"
+                                                                Margin="0,0,12,0"
+                                                                Classes="status-bg"
+                                                                Classes.pending="{Binding IsPending}"
+                                                                Classes.running="{Binding IsRunning}"
+                                                                Classes.pass="{Binding IsPass}"
+                                                                Classes.warn="{Binding IsWarn}"
+                                                                Classes.fail="{Binding IsFail}"
+                                                                Classes.skip="{Binding IsSkip}">
+                                                            <mi:MaterialIcon Kind="{Binding IconKind}" Width="19" Height="19"
+                                                                             HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                             Classes="status-fg"
+                                                                             Classes.pending="{Binding IsPending}"
+                                                                             Classes.running="{Binding IsRunning}"
+                                                                             Classes.pass="{Binding IsPass}"
+                                                                             Classes.warn="{Binding IsWarn}"
+                                                                             Classes.fail="{Binding IsFail}"
+                                                                             Classes.skip="{Binding IsSkip}" />
+                                                        </Border>
+
+                                                        <TextBlock Grid.Column="1" Text="{Binding Title}"
+                                                                   FontSize="14" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+
+                                                        <Border Grid.Column="2" Margin="8,0,6,0" VerticalAlignment="Center"
+                                                                Classes="badge badge-pop status-bg"
+                                                                Classes.anim-on="{Binding EnableAnimations}"
+                                                                Classes.done="{Binding IsDone}"
+                                                                Classes.pending="{Binding IsPending}"
+                                                                Classes.running="{Binding IsRunning}"
+                                                                Classes.pass="{Binding IsPass}"
+                                                                Classes.warn="{Binding IsWarn}"
+                                                                Classes.fail="{Binding IsFail}"
+                                                                Classes.skip="{Binding IsSkip}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                                <mi:MaterialIcon Kind="{Binding StatusIconKind}" Width="13" Height="13"
+                                                                                 Classes="status-fg"
+                                                                                 Classes.spin="{Binding IsRunning}"
+                                                                                 Classes.pending="{Binding IsPending}"
+                                                                                 Classes.running="{Binding IsRunning}"
+                                                                                 Classes.pass="{Binding IsPass}"
+                                                                                 Classes.warn="{Binding IsWarn}"
+                                                                                 Classes.fail="{Binding IsFail}"
+                                                                                 Classes.skip="{Binding IsSkip}" />
+                                                                <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold"
+                                                                           Classes="status-fg"
+                                                                           Classes.pending="{Binding IsPending}"
+                                                                           Classes.running="{Binding IsRunning}"
+                                                                           Classes.pass="{Binding IsPass}"
+                                                                           Classes.warn="{Binding IsWarn}"
+                                                                           Classes.fail="{Binding IsFail}"
+                                                                           Classes.skip="{Binding IsSkip}" />
+                                                            </StackPanel>
+                                                        </Border>
+
+                                                        <mi:MaterialIcon Grid.Column="3" Kind="ChevronDown" Width="18" Height="18"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding CanExpand}"
+                                                                         Foreground="{DynamicResource TextSecondary}"
+                                                                         Classes="chevron"
+                                                                         Classes.expanded="{Binding IsExpanded}" />
+                                                    </Grid>
+
+                                                    <StackPanel Spacing="6" IsVisible="{Binding IsPending}">
+                                                        <Border Classes="skeleton" Height="12" HorizontalAlignment="Stretch" />
+                                                        <Border Classes="skeleton" Height="12" Width="180" HorizontalAlignment="Left" />
+                                                    </StackPanel>
+
+                                                    <TextBlock Text="{Binding Summary}"
+                                                               IsVisible="{Binding !IsPending}"
+                                                               FontSize="13"
+                                                               LineHeight="19"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextSecondary}" />
+
+                                                    <StackPanel Spacing="8" IsVisible="{Binding IsExpanded}">
+                                                        <Border Height="1" Background="{DynamicResource CardBorder}" Margin="0,2,0,2" />
+                                                        <SelectableTextBlock Text="{Binding Detail}"
+                                                                             FontFamily="Cascadia Mono, Consolas, Menlo, Microsoft YaHei UI"
+                                                                             FontSize="12"
+                                                                             LineHeight="18"
+                                                                             TextWrapping="Wrap"
+                                                                             Foreground="{DynamicResource TextPrimary}" />
+                                                        <Button Classes="link"
+                                                                Content="复制此项"
+                                                                HorizontalAlignment="Right"
+                                                                Command="{Binding CopyCommand}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- 标签页 2：IP 历史 -->
+                <TabItem Header="IP 历史">
+                    <Grid RowDefinitions="Auto,*" Margin="0,6,0,12">
+                        <Border Grid.Row="0" Classes="card" Margin="0,0,0,12">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock Text="出口 IP 变更记录" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text="{Binding HistoryStatsText}" FontSize="13"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                </StackPanel>
+                                <Button x:Name="RefreshHistoryBtn" Grid.Column="1" Classes="secondary" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <mi:MaterialIcon Kind="Refresh" Width="16" Height="16" />
+                                        <TextBlock Text="刷新" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="ClearHistoryBtn" Grid.Column="2" Classes="secondary">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <mi:MaterialIcon Kind="DeleteOutline" Width="16" Height="16"
+                                                         Foreground="{DynamicResource FailBrush}" />
+                                        <TextBlock Text="清空历史" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource FailBrush}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- 空状态 -->
+                        <Border Grid.Row="1" Classes="card" IsVisible="{Binding IsHistoryEmpty}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                                <mi:MaterialIcon Kind="History" Width="46" Height="46"
+                                                 Foreground="{DynamicResource SkipBrush}" />
+                                <TextBlock Text="暂无记录，完成一次检测后会自动记录"
+                                           FontSize="14" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 时间线列表 -->
+                        <Border Grid.Row="1" Classes="card" Padding="16,12" IsVisible="{Binding !IsHistoryEmpty}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="HistoryList" ItemsSource="{Binding HistoryRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:HistoryRowViewModel">
+                                            <Grid ColumnDefinitions="24,*">
+                                                <!-- 左侧时间线圆点与连线 -->
+                                                <Grid Grid.Column="0" RowDefinitions="Auto,*">
+                                                    <Border Grid.Row="0" Width="10" Height="10" CornerRadius="5" Margin="0,7,0,0"
+                                                            HorizontalAlignment="Center"
+                                                            Classes="status-bg"
+                                                            Classes.pass="{Binding !IsCountryChange}"
+                                                            Classes.warn="{Binding IsCountryChange}">
+                                                        <Ellipse Width="10" Height="10"
+                                                                 Fill="{DynamicResource Accent}"
+                                                                 IsVisible="{Binding !IsCountryChange}" />
+                                                    </Border>
+                                                    <Ellipse Grid.Row="0" Width="10" Height="10" Margin="0,7,0,0"
+                                                             HorizontalAlignment="Center"
+                                                             Fill="{DynamicResource WarnBrush}"
+                                                             IsVisible="{Binding IsCountryChange}" />
+                                                    <Border Grid.Row="1" Width="2"
+                                                            Background="{DynamicResource CardBorder}"
+                                                            HorizontalAlignment="Center"
+                                                            Margin="0,4,0,0"
+                                                            IsVisible="{Binding ShowLine}" />
+                                                </Grid>
+
+                                                <!-- 右侧记录详情 -->
+                                                <Border Grid.Column="1" Padding="10,4,6,14">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <StackPanel Grid.Column="0" Spacing="4">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Text="{Binding TimeDisplay}" FontSize="12"
+                                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                                <TextBlock Text="·" FontSize="12"
+                                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                                <TextBlock Text="{Binding RelativeTime}" FontSize="12"
+                                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                            </StackPanel>
+                                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Ip}" FontSize="14" FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource TextPrimary}" />
+                                                                <Border Background="{DynamicResource SubtleSurface}"
+                                                                        CornerRadius="5" Padding="7,2">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                                        <Border Width="18" Height="12" CornerRadius="2" ClipToBounds="True"
+                                                                                BorderBrush="{DynamicResource CardBorder}"
+                                                                                BorderThickness="1"
+                                                                                IsVisible="{Binding HasFlag}">
+                                                                            <Image Source="{Binding CountryFlag}" Stretch="UniformToFill" />
+                                                                        </Border>
+                                                                        <TextBlock Text="{Binding CountryCode}" FontSize="12" FontWeight="SemiBold"
+                                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                                        <TextBlock Text="{Binding CountryName}" FontSize="12"
+                                                                                   Foreground="{DynamicResource TextSecondary}" />
+                                                                    </StackPanel>
+                                                                </Border>
+                                                                <TextBlock Text="{Binding Asn}" FontSize="12"
+                                                                           VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+
+                                                        <Border Grid.Column="1" VerticalAlignment="Center"
+                                                                Background="{DynamicResource WarnSoft}"
+                                                                CornerRadius="999" Padding="8,3"
+                                                                IsVisible="{Binding IsCountryChange}">
+                                                            <TextBlock Text="国家变更" FontSize="11" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource WarnBrush}" />
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+
+            <!-- 3. 底部固定操作栏 -->
+            <Border Grid.Row="2"
+                    Background="{DynamicResource CardBackground}"
+                    BorderBrush="{DynamicResource CardBorder}"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <!-- 左侧：Claude Code 工作目录 -->
+                    <StackPanel x:Name="WorkDirPanel" Grid.Column="0"
+                                Orientation="Horizontal" Spacing="8"
+                                IsVisible="{Binding IsCodeTarget}"
+                                VerticalAlignment="Center" Margin="0,0,14,0">
+                        <mi:MaterialIcon Kind="FolderOpenOutline" Width="18" Height="18"
+                                         Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox x:Name="WorkDirBox" Width="280" Height="34" VerticalContentAlignment="Center"
+                                 Text="{Binding WorkDir, Mode=TwoWay}" FontSize="12" />
+                        <Button x:Name="BrowseBtn" Classes="secondary" Height="34" Content="浏览..." />
+                    </StackPanel>
+
+                    <!-- 右侧：重新检测 / 复制 / 倒计时 / 主启动按钮 -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock x:Name="CountdownText"
+                                   Text="{Binding CountdownText}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <Button x:Name="CancelAutoBtn" Classes="link"
+                                Content="取消"
+                                IsVisible="{Binding IsCountdownVisible}"
+                                VerticalAlignment="Center" />
+
+                        <Button x:Name="RecheckBtn" Classes="secondary" IsEnabled="{Binding CanLaunchOrRecheck}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <mi:MaterialIcon Kind="Refresh" Width="16" Height="16" />
+                                <TextBlock Text="重新检测" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="CopyBtn" Classes="secondary">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <mi:MaterialIcon Kind="ContentCopy" Width="15" Height="15" />
+                                <TextBlock Text="复制报告" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="LaunchBtn" Classes="primary" IsEnabled="{Binding CanLaunchOrRecheck}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <mi:MaterialIcon Kind="RocketLaunch" Width="17" Height="17" Foreground="White" />
+                                <TextBlock Text="{Binding LaunchButtonText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 4. 国旗弹出特效全屏浮层（不拦截点击，仅视觉反馈） -->
+        <Grid x:Name="FlagOverlay"
+              Background="#66000000"
+              IsHitTestVisible="False"
+              IsVisible="False"
+              Opacity="0">
+            <Grid x:Name="FlagOverlayShakeHost"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  RenderTransformOrigin="50%,50%">
+                <Ellipse x:Name="FlagOverlayRing"
+                         Width="190" Height="190"
+                         StrokeThickness="4"
+                         Stroke="{DynamicResource Accent}"
+                         Opacity="0"
+                         RenderTransformOrigin="50%,50%" />
+
+                <Border x:Name="FlagOverlayCard"
+                        Classes="card"
+                        Padding="28,24"
+                        MinWidth="340"
+                        CornerRadius="16"
+                        BoxShadow="0 12 36 0 #40000000"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        RenderTransformOrigin="50%,50%">
+                    <StackPanel Spacing="14" HorizontalAlignment="Center">
+                        <!-- 单一国旗展示 -->
+                        <Border x:Name="FlagSingleBox"
+                                Width="160" Height="107" CornerRadius="8"
+                                BorderBrush="{DynamicResource CardBorder}"
+                                BorderThickness="1"
+                                ClipToBounds="True"
+                                BoxShadow="0 4 14 0 #33000000"
+                                HorizontalAlignment="Center"
+                                IsVisible="{Binding !IsCountryChanged}">
+                            <Image Source="{Binding ExitFlag}" Stretch="UniformToFill" />
+                        </Border>
+
+                        <!-- 国家变更双国旗展示 -->
+                        <StackPanel Orientation="Horizontal" Spacing="16"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsVisible="{Binding IsCountryChanged}">
+                            <Border Width="116" Height="78" CornerRadius="8" ClipToBounds="True"
+                                    BorderBrush="{DynamicResource CardBorder}"
+                                    BorderThickness="1"
+                                    BoxShadow="0 4 12 0 #2A000000">
+                                <Image Source="{Binding PreviousFlag}" Stretch="UniformToFill" />
+                            </Border>
+                            <mi:MaterialIcon Kind="ArrowRightBold" Width="28" Height="28"
+                                             Foreground="{DynamicResource WarnBrush}"
+                                             VerticalAlignment="Center" />
+                            <Border x:Name="FlagNewBox"
+                                    Width="116" Height="78" CornerRadius="8" ClipToBounds="True"
+                                    BorderBrush="{DynamicResource CardBorder}"
+                                    BorderThickness="1"
+                                    BoxShadow="0 4 12 0 #2A000000"
+                                    RenderTransformOrigin="50%,50%">
+                                <Image Source="{Binding ExitFlag}" Stretch="UniformToFill" />
+                            </Border>
+                        </StackPanel>
+
+                        <TextBlock x:Name="FlagOverlayTitle"
+                                   Text="{Binding OverlayTitle}"
+                                   FontSize="17" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock x:Name="FlagOverlaySubtitle"
+                                   Text="{Binding OverlaySubtitle}"
+                                   FontSize="13"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </Window>

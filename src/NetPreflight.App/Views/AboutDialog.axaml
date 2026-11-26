@@ -1,30 +1,49 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="NetPreflight.App.Views.AboutDialog"
         Title="关于 AI 网络环境自检"
-        Width="480"
+        Width="500"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         CanResize="False"
-        Background="#F5F7FA"
+        Background="{DynamicResource AppBackground}"
         FontFamily="Microsoft YaHei UI, PingFang SC, Segoe UI, Inter">
-    <StackPanel Margin="20" Spacing="10">
-        <TextBlock Text="AI 网络环境自检 (NetPreflight)"
-                   FontSize="17" FontWeight="SemiBold" Foreground="#1565C0" />
-        <TextBlock x:Name="VersionText" FontSize="12" Foreground="#546E7A" />
-        <Border Background="#FFF8E1" BorderBrush="#FFE082" BorderThickness="1" CornerRadius="6" Padding="10">
-            <TextBlock Text="声明：本工具为免费开源的本地网络诊断工具，非官方工具，与 Anthropic 无关。检测结果仅供参考，无法保证账号不会被封禁或触发风控。"
-                       TextWrapping="Wrap" FontSize="12" Foreground="#5D4037" />
-        </Border>
-        <TextBlock Text="使用的第三方接口：" FontSize="13" FontWeight="SemiBold" Foreground="#37474F" Margin="0,4,0,0" />
-        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#455A64" LineHeight="19"
-                   Text="• claude.ai/cdn-cgi/trace、cloudflare.com/cdn-cgi/trace、api.ipify.org&#10;• api.anthropic.com/v1/models（无密钥连通性探测）&#10;• ip-api.com（免费接口仅限非商业用途）&#10;• api.ipapi.is、proxycheck.io&#10;• stun.l.google.com:19302、stun.cloudflare.com:3478（UDP STUN）" />
+    <StackPanel Margin="20" Spacing="14">
+        <Border Classes="card">
+            <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border Width="42" Height="42" CornerRadius="10" Background="{DynamicResource Accent}">
+                        <mi:MaterialIcon Kind="ShieldCheck" Width="24" Height="24" Foreground="White"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="AI 网络环境自检 (NetPreflight)"
+                                   FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock x:Name="VersionText" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </StackPanel>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
-            <Button x:Name="OpenPrivacyBtn" Content="隐私说明" Height="30" Padding="12,0" />
-            <Button x:Name="OpenReadmeBtn" Content="使用说明" Height="30" Padding="12,0" />
-            <Button x:Name="CloseBtn" Content="关闭" Width="80" Height="30" IsDefault="True" IsCancel="True"
-                    Background="#1565C0" Foreground="White" />
+                <Border Background="{DynamicResource WarnSoft}" CornerRadius="8" Padding="12">
+                    <TextBlock Text="声明：本工具为免费开源的本地网络诊断工具，非官方工具，与 Anthropic 无关。检测结果仅供参考，无法保证账号不会被封禁或触发风控。"
+                               TextWrapping="Wrap" FontSize="12" LineHeight="19"
+                               Foreground="{DynamicResource TextPrimary}" />
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+            <StackPanel Spacing="6">
+                <TextBlock Text="使用的第三方接口与公开资源" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}" LineHeight="20"
+                           Text="• claude.ai/cdn-cgi/trace、cloudflare.com/cdn-cgi/trace、api.ipify.org&#10;• api.anthropic.com/v1/models（无密钥连通性探测）&#10;• ip-api.com（免费接口仅限非商业用途）&#10;• api.ipapi.is、proxycheck.io&#10;• stun.l.google.com:19302、stun.cloudflare.com:3478（UDP STUN）&#10;• 国旗图片来自 flagcdn.com（Flagpedia，公有领域）" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+            <Button x:Name="OpenPrivacyBtn" Classes="secondary" Content="隐私说明" />
+            <Button x:Name="OpenReadmeBtn" Classes="secondary" Content="使用说明" />
+            <Button x:Name="CloseBtn" Classes="primary" Height="36" Content="关闭" Width="88" IsDefault="True" IsCancel="True" />
         </StackPanel>
     </StackPanel>
 </Window>

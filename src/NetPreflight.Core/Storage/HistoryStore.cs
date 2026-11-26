@@ -46,4 +46,9 @@ public static class HistoryStore
             paths.WriteLog($"保存 history.json 失败：{ex.Message}");
         }
     }
+
+    public static void Clear(AppPaths paths)
+    {
+        Save(paths, []);
+    }
 }

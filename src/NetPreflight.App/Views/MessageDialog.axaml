@@ -1,30 +1,43 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="NetPreflight.App.Views.MessageDialog"
-        MinWidth="380" MaxWidth="540"
+        MinWidth="400" MaxWidth="540"
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterOwner"
         CanResize="False"
-        Background="#F5F7FA"
+        Background="{DynamicResource CardBackground}"
         FontFamily="Microsoft YaHei UI, PingFang SC, Segoe UI, Inter">
-    <Grid Margin="18" RowDefinitions="*,Auto">
-        <ScrollViewer Grid.Row="0" MaxHeight="340" VerticalScrollBarVisibility="Auto">
+    <Grid Margin="22" RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,12">
+            <Border x:Name="IconCircle" Width="38" Height="38" CornerRadius="19"
+                    Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                <mi:MaterialIcon x:Name="DialogIcon" Kind="InformationOutline" Width="22" Height="22"
+                                 Foreground="{DynamicResource Accent}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock x:Name="TitleText"
+                       VerticalAlignment="Center"
+                       FontSize="16" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimary}" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" MaxHeight="320" VerticalScrollBarVisibility="Auto">
             <TextBlock x:Name="MessageText"
                        TextWrapping="Wrap"
                        FontSize="13"
-                       LineHeight="20"
-                       Foreground="#263238" />
+                       LineHeight="21"
+                       Foreground="{DynamicResource TextSecondary}" />
         </ScrollViewer>
 
-        <StackPanel Grid.Row="1"
+        <StackPanel Grid.Row="2"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
-                    Spacing="8"
-                    Margin="0,16,0,0">
-            <Button x:Name="SecondaryButton" MinWidth="88" Height="32" IsVisible="False" />
-            <Button x:Name="CancelButton" MinWidth="88" Height="32" IsVisible="False" />
-            <Button x:Name="PrimaryButton" MinWidth="88" Height="32"
-                    Background="#1565C0" Foreground="White" />
+                    Spacing="10"
+                    Margin="0,18,0,0">
+            <Button x:Name="SecondaryButton" Classes="secondary" MinWidth="92" IsVisible="False" />
+            <Button x:Name="CancelButton" Classes="secondary" MinWidth="92" IsVisible="False" />
+            <Button x:Name="PrimaryButton" Classes="primary" Height="36" MinWidth="96" />
         </StackPanel>
     </Grid>
 </Window>

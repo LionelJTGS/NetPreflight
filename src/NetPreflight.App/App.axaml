@@ -1,8 +1,61 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="NetPreflight.App.App"
-             RequestedThemeVariant="Light">
+             RequestedThemeVariant="Default">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackground" Color="#F4F6FA" />
+                    <SolidColorBrush x:Key="CardBackground" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardBorder" Color="#E3E7EE" />
+                    <SolidColorBrush x:Key="SubtleSurface" Color="#F1F4F9" />
+                    <SolidColorBrush x:Key="TextPrimary" Color="#1F2933" />
+                    <SolidColorBrush x:Key="TextSecondary" Color="#5F6B7A" />
+                    <SolidColorBrush x:Key="Accent" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AccentSoft" Color="#E8F0FE" />
+
+                    <SolidColorBrush x:Key="PassBrush" Color="#16A34A" />
+                    <SolidColorBrush x:Key="PassSoft" Color="#E8F7EE" />
+                    <SolidColorBrush x:Key="WarnBrush" Color="#D97706" />
+                    <SolidColorBrush x:Key="WarnSoft" Color="#FEF3E2" />
+                    <SolidColorBrush x:Key="FailBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="FailSoft" Color="#FDECEC" />
+                    <SolidColorBrush x:Key="SkipBrush" Color="#8A94A3" />
+                    <SolidColorBrush x:Key="SkipSoft" Color="#EEF1F5" />
+                    <SolidColorBrush x:Key="RunningBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="RunningSoft" Color="#E8F0FE" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackground" Color="#15171C" />
+                    <SolidColorBrush x:Key="CardBackground" Color="#1E2128" />
+                    <SolidColorBrush x:Key="CardBorder" Color="#2C313A" />
+                    <SolidColorBrush x:Key="SubtleSurface" Color="#252932" />
+                    <SolidColorBrush x:Key="TextPrimary" Color="#E6E9EF" />
+                    <SolidColorBrush x:Key="TextSecondary" Color="#9AA4B2" />
+                    <SolidColorBrush x:Key="Accent" Color="#4C8DFF" />
+                    <SolidColorBrush x:Key="AccentSoft" Color="#1E2A44" />
+
+                    <SolidColorBrush x:Key="PassBrush" Color="#22C55E" />
+                    <SolidColorBrush x:Key="PassSoft" Color="#16301F" />
+                    <SolidColorBrush x:Key="WarnBrush" Color="#F59E0B" />
+                    <SolidColorBrush x:Key="WarnSoft" Color="#3A2A12" />
+                    <SolidColorBrush x:Key="FailBrush" Color="#EF4444" />
+                    <SolidColorBrush x:Key="FailSoft" Color="#3A1717" />
+                    <SolidColorBrush x:Key="SkipBrush" Color="#94A3B8" />
+                    <SolidColorBrush x:Key="SkipSoft" Color="#262A31" />
+                    <SolidColorBrush x:Key="RunningBrush" Color="#4C8DFF" />
+                    <SolidColorBrush x:Key="RunningSoft" Color="#1E2A44" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
+        <materialIcons:MaterialIconStyles />
+        <StyleInclude Source="avares://NetPreflight.App/Styles/AppStyles.axaml" />
     </Application.Styles>
 </Application>

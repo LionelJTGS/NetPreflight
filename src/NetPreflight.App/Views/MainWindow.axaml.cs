@@ -1,7 +1,16 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using NetPreflight.App.Services;
 using NetPreflight.App.ViewModels;
 using NetPreflight.Core;
 using NetPreflight.Core.Models;
@@ -9,6 +18,12 @@ using NetPreflight.Core.Platform;
 using NetPreflight.Core.Storage;
 
 namespace NetPreflight.App.Views;
+
+public sealed record MainWindowOptions(
+    bool SkipAutoStart = false,
+    string? StartTab = null,
+    string? DemoFlag = null,
+    string? DemoPrev = null);
 
 public partial class MainWindow : Window
 {
@@ -18,7 +33,7 @@ public partial class MainWindow : Window
     private readonly IPlatform _platform;
     private readonly AppPaths _paths;
     private readonly PreflightRunner _runner;
-    private readonly bool _skipAutoStart;
+    private readonly MainWindowOptions _options;
 
     private AppConfig _cfg;
     private LaunchTarget _target;
@@ -27,19 +42,25 @@ public partial class MainWindow : Window
     private bool _initializing = true;
     private bool _autoCancelled;
     private CancellationTokenSource? _checkCts;
+    private CancellationTokenSource? _animCts;
     private DispatcherTimer? _countdownTimer;
     private int _countdownLeft;
 
-    public MainWindow() : this(SkipAutoStartForTests)
+    public MainWindow() : this(new MainWindowOptions(SkipAutoStart: SkipAutoStartForTests))
     {
     }
 
-    public MainWindow(bool skipAutoStart)
+    public MainWindow(bool skipAutoStart) : this(new MainWindowOptions(SkipAutoStart: skipAutoStart))
+    {
+    }
+
+    public MainWindow(MainWindowOptions options)
     {
         InitializeComponent();
 
-        _skipAutoStart = skipAutoStart;
+        _options = options;
         _vm = new MainWindowViewModel();
+        _vm.SetCopyItemHandler(CopyTextToClipboard);
         DataContext = _vm;
 
         _platform = PlatformFactory.CreateDefault();
@@ -51,30 +72,61 @@ public partial class MainWindow : Window
         _target = ResolveInitialTarget(_cfg, state);
         _vm.WorkDir = ResolveInitialWorkDir(_cfg, state);
         _vm.SyncTarget(_target);
-        TargetBox.SelectedIndex = _target == LaunchTarget.Code ? 1 : 0;
+        TargetDesktopBtn.IsChecked = _target == LaunchTarget.Desktop;
+        TargetCodeBtn.IsChecked = _target == LaunchTarget.Code;
+
+        RefreshHistoryView();
+
+        if (string.Equals(_options.StartTab, "history", StringComparison.OrdinalIgnoreCase))
+            MainTabs.SelectedIndex = 1;
+
         _initializing = false;
 
         WireEvents();
     }
 
+    public void RestoreFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    public void TriggerRecheck()
+    {
+        RestoreFromTray();
+        _cfg = ConfigStore.Load(_paths);
+        _ = StartChecksAsync();
+    }
+
     private void WireEvents()
     {
-        TargetBox.SelectionChanged += async (_, _) =>
+        TargetDesktopBtn.IsCheckedChanged += OnTargetRadioChanged;
+        TargetCodeBtn.IsCheckedChanged += OnTargetRadioChanged;
+
+        MainTabs.SelectionChanged += (_, _) =>
         {
-            if (_initializing) return;
-            if (TargetBox.SelectedItem is ComboBoxItem item && item.Tag is string tagStr)
+            if (MainTabs.SelectedIndex == 1)
+                RefreshHistoryView();
+        };
+
+        RefreshHistoryBtn.Click += (_, _) => RefreshHistoryView();
+
+        ClearHistoryBtn.Click += async (_, _) =>
+        {
+            var choice = await MessageDialog.ShowAsync(
+                this,
+                "清空历史记录",
+                "确定要清空全部本地出口 IP 变更历史记录吗？此操作不可恢复。",
+                primaryText: "确认清空",
+                cancelText: "取消",
+                defaultCancel: true,
+                kind: DialogKind.Warning);
+
+            if (choice == DialogChoice.Primary)
             {
-                var next = string.Equals(tagStr, "code", StringComparison.OrdinalIgnoreCase)
-                    ? LaunchTarget.Code
-                    : LaunchTarget.Desktop;
-                if (next != _target)
-                {
-                    _target = next;
-                    StateStore.SaveMerge(_paths, launchTarget: tagStr);
-                    _vm.SyncTarget(_target);
-                    if (!_skipAutoStart)
-                        await StartChecksAsync();
-                }
+                HistoryStore.Clear(_paths);
+                RefreshHistoryView();
             }
         };
 
@@ -101,13 +153,10 @@ public partial class MainWindow : Window
 
         CopyBtn.Click += async (_, _) =>
         {
-            var report = Report.Format(_vm.Results, _overall);
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(report);
-                _vm.CountdownText = "已复制报告到剪贴板";
-            }
+            var items = _vm.Items.Where(x => x.Result is not null).Select(x => x.Result!);
+            var report = Report.Format(items, _overall);
+            await CopyTextToClipboardAsync(report);
+            _vm.CountdownText = "已复制报告到剪贴板";
         };
 
         ConfigBtn.Click += (_, _) =>
@@ -131,19 +180,80 @@ public partial class MainWindow : Window
 
         LaunchBtn.Click += async (_, _) => await LaunchAsync();
 
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty &&
+                WindowState == WindowState.Minimized &&
+                (_cfg.MinimizeToTray ?? true) &&
+                !_options.SkipAutoStart)
+            {
+                Hide();
+            }
+        };
+
         Opened += async (_, _) =>
         {
-            if (!_skipAutoStart)
+            if (!string.IsNullOrWhiteSpace(_options.DemoFlag))
+            {
+                _vm.ConfigureDemoOverlay(_options.DemoFlag, _options.DemoPrev);
+                await PlayFlagOverlayAsync(holdMs: 1800, CancellationToken.None);
+            }
+            else if (!_options.SkipAutoStart)
+            {
                 await StartChecksAsync();
+            }
         };
 
         Closing += (_, _) =>
         {
             CancelChecks();
+            CancelAnimations();
             StopCountdown();
             var targetStr = _target == LaunchTarget.Code ? "code" : "desktop";
             StateStore.SaveMerge(_paths, workDir: _vm.WorkDir?.Trim(), launchTarget: targetStr);
         };
+    }
+
+    private async void OnTargetRadioChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        var next = TargetCodeBtn.IsChecked == true ? LaunchTarget.Code : LaunchTarget.Desktop;
+        if (next == _target) return;
+
+        _target = next;
+        var tagStr = _target == LaunchTarget.Code ? "code" : "desktop";
+        StateStore.SaveMerge(_paths, launchTarget: tagStr);
+        _vm.SyncTarget(_target);
+        if (!_options.SkipAutoStart)
+            await StartChecksAsync();
+    }
+
+    private void OnCheckCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Control ctrl && ctrl.FindAncestorOfType<Button>() is not null)
+            return;
+
+        if (sender is Border { DataContext: CheckItemViewModel itemVm })
+            itemVm.ToggleExpandCommand.Execute(null);
+    }
+
+    private async void CopyTextToClipboard(string text)
+    {
+        await CopyTextToClipboardAsync(text);
+        _vm.CountdownText = "已复制该检测项到剪贴板";
+    }
+
+    private async Task CopyTextToClipboardAsync(string text)
+    {
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null)
+            await clipboard.SetTextAsync(text);
+    }
+
+    private void RefreshHistoryView()
+    {
+        var entries = HistoryStore.Load(_paths);
+        _vm.LoadHistory(entries, DateTimeOffset.Now);
     }
 
     private static LaunchTarget ResolveInitialTarget(AppConfig cfg, AppState state)
@@ -170,6 +280,15 @@ public partial class MainWindow : Window
         _checkCts = null;
     }
 
+    private void CancelAnimations()
+    {
+        _animCts?.Cancel();
+        _animCts?.Dispose();
+        _animCts = null;
+        FlagOverlay.IsVisible = false;
+        FlagOverlay.Opacity = 0;
+    }
+
     private void StopCountdown()
     {
         if (_countdownTimer is not null)
@@ -185,18 +304,25 @@ public partial class MainWindow : Window
     {
         StopCountdown();
         CancelChecks();
+        CancelAnimations();
 
         var cts = new CancellationTokenSource();
         _checkCts = cts;
         _autoCancelled = false;
 
-        _vm.Results.Clear();
-        _vm.DetailText = "正在执行环境自检，请稍候…";
-        _vm.IsBusy = true;
-        _vm.SetRunningBanner();
+        // RunAsync 会追加新记录，所以必须先读取上次历史出口
+        var histBefore = HistoryStore.Load(_paths);
+        var lastEntry = histBefore.Count > 0 ? histBefore[^1] : null;
+        var prevIp = lastEntry?.Ip ?? "";
+        var prevCountry = lastEntry?.Country ?? "";
+        var enableAnim = _cfg.EnableAnimations ?? true;
+
+        _vm.ResetForRun(prevIp, prevCountry, _cfg.UnsupportedCountries, enableAnim);
 
         var targetSnapshot = _target;
         var cfgSnapshot = _cfg;
+        var animCts = new CancellationTokenSource();
+        _animCts = animCts;
 
         try
         {
@@ -207,29 +333,38 @@ public partial class MainWindow : Window
                 res => Dispatcher.UIThread.Post(() =>
                 {
                     if (cts.IsCancellationRequested) return;
-                    _vm.Results.Add(res);
-                    if (_vm.Results.Count == 1)
-                        _vm.SelectedResult = res;
+                    _vm.ApplyResult(res);
+
+                    if (string.Equals(res.Id, "ip", StringComparison.OrdinalIgnoreCase) && _vm.HasExitFlag)
+                    {
+                        if (enableAnim)
+                        {
+                            _ = PlayHeroFlagPopAsync(animCts.Token);
+                            if (_vm.ShouldShowFlagOverlay)
+                                _ = PlayFlagOverlayAsync(holdMs: 1200, animCts.Token);
+                        }
+                    }
                 }),
                 cts.Token), cts.Token);
 
             if (cts.IsCancellationRequested) return;
 
             _overall = Verdicts.GetOverall(list);
-            _vm.SetOverallBanner(_overall);
-            _vm.IsBusy = false;
+            _vm.FinishRun(_overall);
+            RefreshHistoryView();
+
+            if (enableAnim)
+                _ = PlayCompletionEffectAsync(_overall, animCts.Token);
 
             if (_overall == Overall.Green && (cfgSnapshot.AutoLaunchOnPass ?? true) && !_autoCancelled)
             {
+                // 自动启动倒计时开始时立即收起浮层避免遮挡
+                FlagOverlay.IsVisible = false;
                 var sec = cfgSnapshot.AutoLaunchCountdownSec ?? 3;
                 if (sec <= 0)
-                {
                     await LaunchAsync();
-                }
                 else
-                {
                     StartCountdown(sec);
-                }
             }
         }
         catch (OperationCanceledException)
@@ -239,13 +374,220 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             if (cts.IsCancellationRequested) return;
-            var errRes = CheckResult.Create("fatal", "检测异常", CheckStatus.Fail,
-                $"后台检测发生异常：{ex.Message}", ex.ToString());
-            _vm.Results.Add(errRes);
+            _vm.ApplyResult(CheckResult.Create("fatal", "检测异常", CheckStatus.Fail,
+                $"后台检测发生异常：{ex.Message}", ex.ToString()));
             _overall = Overall.Red;
-            _vm.SetOverallBanner(_overall);
-            _vm.IsBusy = false;
         }
+    }
+
+    private async Task PlayHeroFlagPopAsync(CancellationToken ct)
+    {
+        try
+        {
+            HeroFlagBox.RenderTransform = new ScaleTransform(0.1, 0.1);
+            var anim = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(350),
+                Easing = new BackEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.1), new Setter(ScaleTransform.ScaleYProperty, 0.1) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0) } }
+                }
+            };
+            await anim.RunAsync(HeroFlagBox, ct);
+        }
+        catch
+        {
+            // 动画被取消时恢复正常尺寸
+        }
+        finally
+        {
+            HeroFlagBox.RenderTransform = new ScaleTransform(1.0, 1.0);
+        }
+    }
+
+    private async Task PlayFlagOverlayAsync(int holdMs, CancellationToken ct)
+    {
+        try
+        {
+            var colorKey = _vm.IsUnsupportedRegion ? "FailBrush"
+                : _vm.IsCountryChanged ? "WarnBrush"
+                : "Accent";
+
+            if (Application.Current is not null &&
+                Application.Current.TryFindResource(colorKey, ActualThemeVariant, out var brushObj) &&
+                brushObj is IBrush accentBrush)
+            {
+                FlagOverlayRing.Stroke = accentBrush;
+                FlagOverlayTitle.Foreground = _vm.IsUnsupportedRegion || _vm.IsCountryChanged
+                    ? accentBrush
+                    : (Application.Current.TryFindResource("TextPrimary", ActualThemeVariant, out var tp) && tp is IBrush tb
+                        ? tb
+                        : accentBrush);
+                FlagOverlayCard.BorderBrush = _vm.IsUnsupportedRegion ? accentBrush : FlagOverlayCard.BorderBrush;
+            }
+
+            FlagOverlay.Opacity = 0;
+            FlagOverlay.IsVisible = true;
+            FlagOverlayCard.Opacity = 0;
+            FlagOverlayCard.RenderTransform = new ScaleTransform(0.3, 0.3);
+            FlagOverlayShakeHost.RenderTransform = new TranslateTransform(0, 0);
+            FlagOverlayRing.Opacity = 0;
+            FlagOverlayRing.RenderTransform = new ScaleTransform(0.8, 0.8);
+            FlagNewBox.RenderTransform = new ScaleTransform(_vm.IsCountryChanged ? 0.2 : 1.0, _vm.IsCountryChanged ? 0.2 : 1.0);
+
+            var bgFadeIn = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(200),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1.0) } }
+                }
+            };
+
+            var cardPop = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(550),
+                Easing = new BackEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.3), new Setter(ScaleTransform.ScaleYProperty, 0.3), new Setter(OpacityProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(0.75), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.08), new Setter(ScaleTransform.ScaleYProperty, 1.08), new Setter(OpacityProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0), new Setter(OpacityProperty, 1.0) } }
+                }
+            };
+
+            var ringSpread = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(900),
+                Easing = new CubicEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.8), new Setter(ScaleTransform.ScaleYProperty, 0.8), new Setter(OpacityProperty, 0.65) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.8), new Setter(ScaleTransform.ScaleYProperty, 1.8), new Setter(OpacityProperty, 0.0) } }
+                }
+            };
+
+            var tasks = new List<Task>
+            {
+                bgFadeIn.RunAsync(FlagOverlay, ct),
+                cardPop.RunAsync(FlagOverlayCard, ct),
+                ringSpread.RunAsync(FlagOverlayRing, ct)
+            };
+
+            if (_vm.IsCountryChanged)
+            {
+                tasks.Add(Task.Run(async () =>
+                {
+                    await Task.Delay(200, ct);
+                    await Dispatcher.UIThread.InvokeAsync(async () =>
+                    {
+                        var newFlagPop = new Animation
+                        {
+                            Duration = TimeSpan.FromMilliseconds(350),
+                            Easing = new BackEaseOut(),
+                            FillMode = FillMode.Forward,
+                            Children =
+                            {
+                                new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.2), new Setter(ScaleTransform.ScaleYProperty, 0.2) } },
+                                new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0) } }
+                            }
+                        };
+                        await newFlagPop.RunAsync(FlagNewBox, ct);
+                    });
+                }, ct));
+            }
+
+            await Task.WhenAll(tasks);
+
+            if (_vm.IsUnsupportedRegion)
+                await PlayShakeAsync(FlagOverlayShakeHost, ct);
+
+            await Task.Delay(holdMs, ct);
+
+            var bgFadeOut = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(300),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0.0) } }
+                }
+            };
+            await bgFadeOut.RunAsync(FlagOverlay, ct);
+        }
+        catch
+        {
+            // 取消时直接隐藏
+        }
+        finally
+        {
+            FlagOverlay.IsVisible = false;
+            FlagOverlay.Opacity = 0;
+        }
+    }
+
+    private async Task PlayCompletionEffectAsync(Overall overall, CancellationToken ct)
+    {
+        try
+        {
+            HeroPulseRing.RenderTransform = new ScaleTransform(1.0, 1.0);
+            var pulse = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(700),
+                IterationCount = new IterationCount(2),
+                Easing = new CubicEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0), new Setter(OpacityProperty, 0.55) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.35), new Setter(ScaleTransform.ScaleYProperty, 1.35), new Setter(OpacityProperty, 0.0) } }
+                }
+            };
+            var pulseTask = pulse.RunAsync(HeroPulseRing, ct);
+
+            if (overall == Overall.Red)
+                await Task.WhenAll(pulseTask, PlayShakeAsync(OverallBanner, ct));
+            else
+                await pulseTask;
+        }
+        catch
+        {
+            // 忽略取消
+        }
+        finally
+        {
+            HeroPulseRing.Opacity = 0;
+            OverallBanner.RenderTransform = new TranslateTransform(0, 0);
+        }
+    }
+
+    private static async Task PlayShakeAsync(Control target, CancellationToken ct)
+    {
+        target.RenderTransform = new TranslateTransform(0, 0);
+        var shake = new Animation
+        {
+            Duration = TimeSpan.FromMilliseconds(400),
+            FillMode = FillMode.Forward,
+            Children =
+            {
+                new KeyFrame { Cue = new Cue(0.0), Setters = { new Setter(TranslateTransform.XProperty, 0.0) } },
+                new KeyFrame { Cue = new Cue(0.2), Setters = { new Setter(TranslateTransform.XProperty, -10.0) } },
+                new KeyFrame { Cue = new Cue(0.4), Setters = { new Setter(TranslateTransform.XProperty, 10.0) } },
+                new KeyFrame { Cue = new Cue(0.6), Setters = { new Setter(TranslateTransform.XProperty, -6.0) } },
+                new KeyFrame { Cue = new Cue(0.8), Setters = { new Setter(TranslateTransform.XProperty, 6.0) } },
+                new KeyFrame { Cue = new Cue(1.0), Setters = { new Setter(TranslateTransform.XProperty, 0.0) } }
+            }
+        };
+        await shake.RunAsync(target, ct);
+        target.RenderTransform = new TranslateTransform(0, 0);
     }
 
     private void StartCountdown(int sec)
@@ -287,22 +629,22 @@ public partial class MainWindow : Window
 
         if (_overall == Overall.Yellow)
         {
-            var warns = _vm.Results
-                .Where(r => r.Status == CheckStatus.Warn)
-                .Select(r => $"• {r.Name}: {r.Summary}");
+            var warns = _vm.Items
+                .Where(r => r.Result is not null && r.Result.Status == CheckStatus.Warn)
+                .Select(r => $"• {r.Title}: {r.Summary}");
             var msg = $"检测到以下风险提示：\r\n\r\n{string.Join("\r\n", warns)}\r\n\r\n是否仍要启动 {targetDisplay}？";
             var choice = await MessageDialog.ShowAsync(
-                this, "存在风险提示", msg, "仍要启动", cancelText: "取消", defaultCancel: true);
+                this, "存在风险提示", msg, "仍要启动", cancelText: "取消", defaultCancel: true, kind: DialogKind.Warning);
             if (choice != DialogChoice.Primary) return;
         }
         else if (_overall == Overall.Red)
         {
-            var bads = _vm.Results
-                .Where(r => r.Status is CheckStatus.Fail or CheckStatus.Warn)
-                .Select(r => $"• [{r.Status}] {r.Name}: {r.Summary}");
+            var bads = _vm.Items
+                .Where(r => r.Result is not null && r.Result.Status is CheckStatus.Fail or CheckStatus.Warn)
+                .Select(r => $"• [{r.Result!.Status}] {r.Title}: {r.Summary}");
             var msg = $"检测到高风险项：\r\n\r\n{string.Join("\r\n", bads)}\r\n\r\n继续使用可能导致账号受限或封禁，确定仍要启动 {targetDisplay} 吗？";
             var choice = await MessageDialog.ShowAsync(
-                this, "高风险警告 — 二次确认", msg, "确定启动", cancelText: "取消", defaultCancel: true);
+                this, "高风险警告 — 二次确认", msg, "确定启动", cancelText: "取消", defaultCancel: true, kind: DialogKind.Danger);
             if (choice != DialogChoice.Primary) return;
         }
 
@@ -312,7 +654,7 @@ public partial class MainWindow : Window
             var runMsg = "Claude 桌面版已在运行。\r\n是 = 重启以应用当前网络环境\r\n否 = 仅切换到已打开的窗口";
             var runChoice = await MessageDialog.ShowAsync(
                 this, "桌面版已在运行", runMsg,
-                primaryText: "是（重启）", secondaryText: "否（切换窗口）", cancelText: "取消");
+                primaryText: "是（重启）", secondaryText: "否（切换窗口）", cancelText: "取消", kind: DialogKind.Question);
             if (runChoice == DialogChoice.Cancel) return;
             if (runChoice == DialogChoice.Primary) restartDesktop = true;
         }
@@ -324,6 +666,6 @@ public partial class MainWindow : Window
         if (launchRes.Ok)
             _vm.CountdownText = launchRes.Message;
         else
-            await MessageDialog.ShowAsync(this, "启动提示", launchRes.Message, "确定");
+            await MessageDialog.ShowAsync(this, "启动提示", launchRes.Message, "确定", kind: DialogKind.Info);
     }
 }

@@ -18,10 +18,15 @@ public class MainWindowTests
             win.Show();
             Assert.NotNull(win.FindControl<Border>("OverallBanner"));
             Assert.NotNull(win.FindControl<TextBlock>("OverallText"));
-            Assert.NotNull(win.FindControl<TextBlock>("CountdownText"));
-            Assert.NotNull(win.FindControl<ListBox>("ResultList"));
-            Assert.NotNull(win.FindControl<TextBox>("DetailBox"));
-            Assert.NotNull(win.FindControl<ComboBox>("TargetBox"));
+            Assert.NotNull(win.FindControl<ProgressBar>("ScanProgress"));
+            Assert.NotNull(win.FindControl<ItemsControl>("LeftChecks"));
+            Assert.NotNull(win.FindControl<ItemsControl>("RightChecks"));
+            Assert.NotNull(win.FindControl<RadioButton>("TargetDesktopBtn"));
+            Assert.NotNull(win.FindControl<RadioButton>("TargetCodeBtn"));
+            Assert.NotNull(win.FindControl<TabControl>("MainTabs"));
+            Assert.NotNull(win.FindControl<ItemsControl>("HistoryList"));
+            Assert.NotNull(win.FindControl<Button>("RefreshHistoryBtn"));
+            Assert.NotNull(win.FindControl<Button>("ClearHistoryBtn"));
             Assert.NotNull(win.FindControl<TextBox>("WorkDirBox"));
             Assert.NotNull(win.FindControl<Button>("BrowseBtn"));
             Assert.NotNull(win.FindControl<Button>("RecheckBtn"));
@@ -30,6 +35,7 @@ public class MainWindowTests
             Assert.NotNull(win.FindControl<Button>("AboutBtn"));
             Assert.NotNull(win.FindControl<Button>("CancelAutoBtn"));
             Assert.NotNull(win.FindControl<Button>("LaunchBtn"));
+            Assert.NotNull(win.FindControl<TextBlock>("CountdownText"));
         }
         finally
         {
