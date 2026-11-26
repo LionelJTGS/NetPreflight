@@ -694,5 +694,36 @@
                 </Border>
             </Grid>
         </Grid>
+
+        <!-- 5. 健康分特效浮层 -->
+        <Grid x:Name="ScoreOverlay" Background="#66000000" IsHitTestVisible="False" IsVisible="False" Opacity="0">
+            <Grid x:Name="ScoreOverlayShakeHost" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="50%,50%">
+                <Border x:Name="ScoreOverlayCard" Classes="card" Padding="36,28" MinWidth="300" CornerRadius="16"
+                        BoxShadow="0 12 36 0 #40000000" RenderTransformOrigin="50%,50%">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <Grid Width="180" Height="180" HorizontalAlignment="Center">
+                            <Ellipse x:Name="ScoreOverlayGlow" Width="176" Height="176" StrokeThickness="4" Opacity="0"
+                                     Stroke="{DynamicResource Accent}" RenderTransformOrigin="50%,50%" />
+                            <Ellipse Width="156" Height="156" StrokeThickness="12" Stroke="{DynamicResource CardBorder}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Arc x:Name="ScoreOverlayArc" Width="156" Height="156" StrokeThickness="12" StrokeLineCap="Round"
+                                 StartAngle="-90" SweepAngle="0" Stroke="{DynamicResource Accent}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-4">
+                                <TextBlock x:Name="ScoreOverlayNumber" Text="0" FontSize="56" FontWeight="Bold"
+                                           HorizontalAlignment="Center" RenderTransformOrigin="50%,50%"
+                                           Foreground="{DynamicResource Accent}" />
+                                <TextBlock Text="健康分" FontSize="13" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="ScoreOverlayTitle" Text="{Binding OverallText}" FontSize="19" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="{Binding ScoreDeltaText}" IsVisible="{Binding HasScoreDelta}" FontSize="13"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
     </Grid>
 </Window>

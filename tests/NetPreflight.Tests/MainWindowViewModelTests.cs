@@ -87,7 +87,7 @@ public class MainWindowViewModelTests
         Assert.True(vm.ShouldShowFlagOverlay);
         Assert.False(vm.IsUnsupportedRegion);
 
-        // 与上次相同 IP：不弹出全屏浮层
+        // 与上次相同 IP：每次检测也弹出全屏国旗浮层并提示（与上次相同）
         vm.ResetForRun(previousIp: "2.2.2.2", previousCountry: "US", unsupportedCountries: ["CN", "HK"]);
         vm.ApplyResult(
             CheckResult.Create("ip", "出口 IP", CheckStatus.Pass, "ok") with
@@ -103,7 +103,8 @@ public class MainWindowViewModelTests
             countryNameResolver: _ => "美国",
             flagResolver: _ => null);
 
-        Assert.False(vm.ShouldShowFlagOverlay);
+        Assert.True(vm.ShouldShowFlagOverlay);
+        Assert.Contains("与上次相同", vm.OverlaySubtitle);
 
         // 不支持地区
         vm.ResetForRun(previousIp: "1.1.1.1", previousCountry: "US", unsupportedCountries: ["CN", "HK"]);
@@ -165,5 +166,18 @@ public class MainWindowViewModelTests
         Assert.Equal(2, vm.HistoryRows[1].Count);
         Assert.True(vm.HistoryRows[1].IsGrouped);
         Assert.Contains("首次", vm.HistoryRows[1].RangeText);
+    }
+
+    [Fact]
+    public void ConfigureDemoScore_SetsScoreDeltaAndState()
+    {
+        var vm = new MainWindowViewModel();
+        vm.ConfigureDemoScore(74, 80);
+
+        Assert.Equal(74, vm.Score);
+        Assert.Equal("74", vm.ScoreText);
+        Assert.Equal("较上次 -6", vm.ScoreDeltaText);
+        Assert.True(vm.IsOverallYellow);
+        Assert.False(vm.IsScanning);
     }
 }

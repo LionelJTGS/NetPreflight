@@ -24,7 +24,8 @@ public sealed record MainWindowOptions(
     string? StartTab = null,
     string? DemoFlag = null,
     string? DemoPrev = null,
-    string? DemoToast = null);
+    string? DemoToast = null,
+    int? DemoScore = null);
 
 public partial class MainWindow : Window
 {
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
     private bool _autoCancelled;
     private CancellationTokenSource? _checkCts;
     private CancellationTokenSource? _animCts;
+    private Task? _flagOverlayTask;
     private DispatcherTimer? _countdownTimer;
     private ToastWindow? _activeToast;
     private int _countdownLeft;
@@ -221,11 +223,17 @@ public partial class MainWindow : Window
             {
                 _vm.ConfigureDemoOverlay(_options.DemoFlag, _options.DemoPrev);
                 await PlayFlagOverlayAsync(holdMs: 1800, CancellationToken.None);
+                await PlayScoreOverlayAsync(holdMs: 1500, CancellationToken.None);
             }
             else if (!string.IsNullOrWhiteSpace(_options.DemoToast))
             {
                 _vm.ConfigureDemoOverlay("JP", "US");
                 ShowDemoToast(_options.DemoToast);
+            }
+            else if (_options.DemoScore.HasValue)
+            {
+                _vm.ConfigureDemoScore(_options.DemoScore.Value, previousScore: 80);
+                await PlayScoreOverlayAsync(holdMs: 6000, CancellationToken.None);
             }
             else if (!_options.SkipAutoStart)
             {
@@ -416,6 +424,8 @@ public partial class MainWindow : Window
         _animCts = null;
         FlagOverlay.IsVisible = false;
         FlagOverlay.Opacity = 0;
+        ScoreOverlay.IsVisible = false;
+        ScoreOverlay.Opacity = 0;
     }
 
     private void StopCountdown()
@@ -434,6 +444,7 @@ public partial class MainWindow : Window
         StopCountdown();
         CancelChecks();
         CancelAnimations();
+        _flagOverlayTask = null;
 
         var cts = new CancellationTokenSource();
         _checkCts = cts;
@@ -477,7 +488,7 @@ public partial class MainWindow : Window
                         {
                             _ = PlayHeroFlagPopAsync(animCts.Token);
                             if (_vm.ShouldShowFlagOverlay)
-                                _ = PlayFlagOverlayAsync(holdMs: 1200, animCts.Token);
+                                _flagOverlayTask = PlayFlagOverlayAsync(holdMs: 1200, animCts.Token);
                         }
                     }
                 }),
@@ -495,12 +506,23 @@ public partial class MainWindow : Window
                 _monitor.Configure(cfgSnapshot.EnableMonitor ?? true, cfgSnapshot.MonitorIntervalMin ?? 5);
 
             if (enableAnim)
+            {
+                var flagTask = _flagOverlayTask;
+                if (flagTask is not null)
+                {
+                    try { await flagTask; } catch { }
+                }
+                if (cts.IsCancellationRequested) return;
                 _ = PlayCompletionEffectAsync(_overall, animCts.Token);
+                await PlayScoreOverlayAsync(holdMs: 1200, animCts.Token);
+                if (cts.IsCancellationRequested) return;
+            }
 
             if (_overall == Overall.Green && (cfgSnapshot.AutoLaunchOnPass ?? true) && !_autoCancelled)
             {
                 // 自动启动倒计时开始时立即收起浮层避免遮挡
                 FlagOverlay.IsVisible = false;
+                ScoreOverlay.IsVisible = false;
                 var sec = cfgSnapshot.AutoLaunchCountdownSec ?? 3;
                 if (sec <= 0)
                     await LaunchAsync();
@@ -518,6 +540,141 @@ public partial class MainWindow : Window
             _vm.ApplyResult(CheckResult.Create("fatal", "检测异常", CheckStatus.Fail,
                 $"后台检测发生异常：{ex.Message}", ex.ToString()));
             _overall = Overall.Red;
+        }
+    }
+
+    private async Task PlayScoreOverlayAsync(int holdMs, CancellationToken ct)
+    {
+        try
+        {
+            var colorKey = _vm.IsOverallGreen ? "PassBrush"
+                : _vm.IsOverallYellow ? "WarnBrush"
+                : _vm.IsOverallRed ? "FailBrush"
+                : "Accent";
+
+            if (Application.Current is not null &&
+                Application.Current.TryFindResource(colorKey, ActualThemeVariant, out var brushObj) &&
+                brushObj is IBrush themeBrush)
+            {
+                ScoreOverlayArc.Stroke = themeBrush;
+                ScoreOverlayNumber.Foreground = themeBrush;
+                ScoreOverlayGlow.Stroke = themeBrush;
+                ScoreOverlayTitle.Foreground = themeBrush;
+            }
+
+            var target = _vm.Score;
+            ScoreOverlayArc.SweepAngle = 0;
+            ScoreOverlayNumber.Text = "0";
+            ScoreOverlay.Opacity = 0;
+            ScoreOverlay.IsVisible = true;
+            ScoreOverlayCard.Opacity = 0;
+            ScoreOverlayCard.RenderTransform = new ScaleTransform(0.3, 0.3);
+            ScoreOverlayShakeHost.RenderTransform = new TranslateTransform(0, 0);
+            ScoreOverlayGlow.Opacity = 0;
+            ScoreOverlayGlow.RenderTransform = new ScaleTransform(0.9, 0.9);
+            ScoreOverlayNumber.RenderTransform = new ScaleTransform(1.0, 1.0);
+
+            var bgFadeIn = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(200),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1.0) } }
+                }
+            };
+
+            var cardPop = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(550),
+                Easing = new BackEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.3), new Setter(ScaleTransform.ScaleYProperty, 0.3), new Setter(OpacityProperty, 0.0) } },
+                    new KeyFrame { Cue = new Cue(0.75), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.08), new Setter(ScaleTransform.ScaleYProperty, 1.08), new Setter(OpacityProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0), new Setter(OpacityProperty, 1.0) } }
+                }
+            };
+
+            var bgFadeInTask = bgFadeIn.RunAsync(ScoreOverlay, ct);
+            var cardPopTask = cardPop.RunAsync(ScoreOverlayCard, ct);
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            const double durationMs = 1100.0;
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                var t = Math.Min(1.0, sw.Elapsed.TotalMilliseconds / durationMs);
+                var eased = 1.0 - Math.Pow(1.0 - t, 3);
+                var v = target * eased;
+                ScoreOverlayArc.SweepAngle = Math.Min(v * 3.6, 359.9);
+                ScoreOverlayNumber.Text = ((int)Math.Round(v)).ToString();
+                if (t >= 1.0) break;
+                await Task.Delay(16, ct);
+            }
+
+            ScoreOverlayArc.SweepAngle = target >= 100 ? 359.9 : target * 3.6;
+            ScoreOverlayNumber.Text = target.ToString();
+            await Task.WhenAll(bgFadeInTask, cardPopTask);
+
+            var glowSpread = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(900),
+                Easing = new CubicEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 0.9), new Setter(ScaleTransform.ScaleYProperty, 0.9), new Setter(OpacityProperty, 0.7) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.6), new Setter(ScaleTransform.ScaleYProperty, 1.6), new Setter(OpacityProperty, 0.0) } }
+                }
+            };
+
+            var numBounce = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(320),
+                Easing = new BackEaseOut(),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(0.5), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.25), new Setter(ScaleTransform.ScaleYProperty, 1.25) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(ScaleTransform.ScaleXProperty, 1.0), new Setter(ScaleTransform.ScaleYProperty, 1.0) } }
+                }
+            };
+
+            var effectTasks = new List<Task>
+            {
+                glowSpread.RunAsync(ScoreOverlayGlow, ct),
+                numBounce.RunAsync(ScoreOverlayNumber, ct)
+            };
+            if (_vm.IsOverallRed)
+                effectTasks.Add(PlayShakeAsync(ScoreOverlayShakeHost, ct));
+
+            await Task.WhenAll(effectTasks);
+            await Task.Delay(holdMs, ct);
+
+            var bgFadeOut = new Animation
+            {
+                Duration = TimeSpan.FromMilliseconds(300),
+                FillMode = FillMode.Forward,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 1.0) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 0.0) } }
+                }
+            };
+            await bgFadeOut.RunAsync(ScoreOverlay, ct);
+        }
+        catch
+        {
+            // 取消时直接隐藏
+        }
+        finally
+        {
+            ScoreOverlay.IsVisible = false;
+            ScoreOverlay.Opacity = 0;
         }
     }
 

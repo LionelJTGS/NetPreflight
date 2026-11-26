@@ -28,6 +28,7 @@ public partial class App : Application
             string? demoFlag = null;
             string? demoPrev = null;
             string? demoToast = null;
+            int? demoScore = null;
 
             for (var i = 0; i < args.Length; i++)
             {
@@ -39,18 +40,23 @@ public partial class App : Application
                     demoPrev = args[++i];
                 else if (string.Equals(args[i], "--demo-toast", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     demoToast = args[++i];
+                else if (string.Equals(args[i], "--demo-score", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
+                         int.TryParse(args[++i], out var parsedScore))
+                    demoScore = parsedScore;
             }
 
             var isDemoOrSmoke = isSmokeTest ||
                                 !string.IsNullOrWhiteSpace(demoFlag) ||
-                                !string.IsNullOrWhiteSpace(demoToast);
+                                !string.IsNullOrWhiteSpace(demoToast) ||
+                                demoScore.HasValue;
 
             var options = new MainWindowOptions(
                 SkipAutoStart: isDemoOrSmoke,
                 StartTab: startTab,
                 DemoFlag: demoFlag,
                 DemoPrev: demoPrev,
-                DemoToast: demoToast);
+                DemoToast: demoToast,
+                DemoScore: demoScore);
 
             var win = new MainWindow(options);
             desktop.MainWindow = win;

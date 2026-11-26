@@ -35,7 +35,7 @@
 - **Claude 桌面版 (`desktop`，默认)**：桌面版基于 Electron / Chromium，**跟随系统代理**（或 TUN），忽略 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量；内嵌 Chromium 还会暴露时区、语言和 WebRTC。Windows 上自动探测安装路径 / StartApps AUMID / 开始菜单快捷方式；macOS 上自动探测 `/Applications/Claude.app` 与 `~/Applications/Claude.app`。若检测到桌面版已在运行，会弹窗询问是**重启以应用当前网络环境**还是仅切换窗口。
 - **Claude Code (`code`)**：命令行客户端默认**忽略系统代理**，只读取 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量；当系统代理已开启且 `injectSystemProxy` 为 `true` 时，工具会在检测与启动终端时自动注入环境变量。
 - 在右上角分段切换开关选择启动目标，会自动保存状态并按新目标的代理规则重新检测。
-- **IP 历史、健康分与系统托盘**：支持 10 项并发极速自检、0–100 环境健康评分与较上次对比、警告/失败项即时修复建议（支持一键打开系统时间/区域设置或配置文件）、单条 `Warn` 风险忽略、相邻同 IP/同国家历史自动合并时间线，以及系统托盘定时后台监测（当出口 IP/国家切换、切换至不支持地区或断网时在右下角弹出轻量提醒）。
+- **IP 历史、健康分与系统托盘**：支持 10 项并发极速自检、0–100 环境健康评分与较上次对比、警告/失败项即时修复建议（支持一键打开系统时间/区域设置或配置文件）、单条 `Warn` 风险忽略、相邻同 IP/同国家历史自动合并时间线，以及系统托盘定时后台监测（当出口 IP/国家切换、切换至不支持地区或断网时在右下角弹出轻量提醒）；每次检测都会弹出出口国家国旗特效，检测完成后会弹出健康分滚动特效，可通过 `enableAnimations: false` 关闭。
 
 ## 10 项自检说明
 
@@ -75,7 +75,7 @@
 | `stunServers` | `["stun.l.google.com:19302", "stun.cloudflare.com:3478"]` | UDP/STUN 检测服务器列表 |
 | `webrtcFailOnUnsupported` | `true` | UDP 泄漏到不支持地区 IP 时是否标红（设为 `false` 降级为黄灯） |
 | `minimizeToTray` | `true` | 最小化窗口时是否隐藏到系统托盘 |
-| `enableAnimations` | `true` | 检测特效（国旗弹出、卡片动画等），设为 `false` 关闭 |
+| `enableAnimations` | `true` | 检测特效（国旗弹出、健康分滚动、卡片动画等），设为 `false` 关闭 |
 | `ignoredChecks` | `[]` | 已知风险并忽略的检查项 ID 列表（仅限 `Warn` 警告项，`Fail` 不可忽略） |
 | `enableMonitor` | `true` | 是否开启后台轻量出口监测，异常或换节点时桌面弹窗提醒 |
 | `monitorIntervalMin` | `5` | 后台监测探测间隔（分钟，最小 `1` 分钟） |

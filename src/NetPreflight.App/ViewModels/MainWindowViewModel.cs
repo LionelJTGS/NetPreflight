@@ -456,7 +456,7 @@ public partial class MainWindowViewModel : ObservableObject
             !string.IsNullOrWhiteSpace(ip) &&
             string.Equals(PreviousIp.Trim(), ip.Trim(), StringComparison.OrdinalIgnoreCase);
 
-        ShouldShowFlagOverlay = !string.IsNullOrEmpty(cc) && !sameIp;
+        ShouldShowFlagOverlay = !string.IsNullOrEmpty(cc);
 
         OverlayTitle = IsCountryChanged
             ? $"出口国家已变更：{CountryChangeText}"
@@ -464,7 +464,9 @@ public partial class MainWindowViewModel : ObservableObject
 
         OverlaySubtitle = IsUnsupportedRegion
             ? $"出口 IP：{ExitIp} · 该地区不在支持列表中"
-            : $"出口 IP：{ExitIp}";
+            : sameIp && !IsCountryChanged
+                ? $"出口 IP：{ExitIp}（与上次相同）"
+                : $"出口 IP：{ExitIp}";
     }
 
     public void ConfigureDemoOverlay(string countryCode, string? prevCountryCode = null)
@@ -486,6 +488,37 @@ public partial class MainWindowViewModel : ObservableObject
         var demoIpResult = CheckResult.Create("ip", "出口 IP", CheckStatus.Pass, "162.218.65.161 · 示例节点");
         ApplyResult(demoIpResult with { Meta = meta });
         FinishRun(IsUnsupportedRegion ? Overall.Red : (IsCountryChanged ? Overall.Yellow : Overall.Green), previousScore: 88);
+    }
+
+    public void ConfigureDemoScore(int score, int previousScore)
+    {
+        ResetForRun(enableAnimations: true, previousScore: previousScore);
+        IsScanning = false;
+        IsBusy = false;
+        score = Math.Clamp(score, 0, 100);
+        Score = score;
+        ScoreText = score.ToString();
+        ScoreSweep = score >= 100 ? 359.9 : score * 3.6;
+        SetScoreDelta(score, previousScore);
+        if (score >= 90)
+        {
+            OverallState = "Green";
+            OverallText = "环境良好";
+            OverallIconKind = MaterialIconKind.CheckCircle;
+        }
+        else if (score >= 60)
+        {
+            OverallState = "Yellow";
+            OverallText = "存在风险";
+            OverallIconKind = MaterialIconKind.AlertCircle;
+        }
+        else
+        {
+            OverallState = "Red";
+            OverallText = "高风险";
+            OverallIconKind = MaterialIconKind.CloseCircle;
+        }
+        OverallSubtitle = "演示：健康分特效";
     }
 
     public void FinishRun(Overall overall, int? previousScore = null)
@@ -526,27 +559,7 @@ public partial class MainWindowViewModel : ObservableObject
         Score = score;
         ScoreSweep = score >= 100 ? 359.9 : Math.Clamp(score * 3.6, 0, 359.9);
         ScoreText = score.ToString();
-
-        if (previousScore.HasValue)
-        {
-            var delta = score - previousScore.Value;
-            HasScoreDelta = true;
-            IsScoreDeltaUp = delta > 0;
-            IsScoreDeltaDown = delta < 0;
-            ScoreDeltaText = delta switch
-            {
-                > 0 => $"较上次 +{delta}",
-                < 0 => $"较上次 {delta}",
-                _ => "与上次持平"
-            };
-        }
-        else
-        {
-            HasScoreDelta = false;
-            IsScoreDeltaUp = false;
-            IsScoreDeltaDown = false;
-            ScoreDeltaText = "";
-        }
+        SetScoreDelta(score, previousScore);
 
         var extraParts = new List<string>();
         if (IgnoredCount > 0) extraParts.Add($"已忽略 {IgnoredCount} 项");
@@ -576,6 +589,30 @@ public partial class MainWindowViewModel : ObservableObject
                                   (WarnCount > 0 ? $"（另有 {WarnCount} 项警告）" : "");
                 OverallIconKind = MaterialIconKind.CloseCircle;
                 break;
+        }
+    }
+
+    private void SetScoreDelta(int score, int? previousScore)
+    {
+        if (previousScore.HasValue)
+        {
+            var delta = score - previousScore.Value;
+            HasScoreDelta = true;
+            IsScoreDeltaUp = delta > 0;
+            IsScoreDeltaDown = delta < 0;
+            ScoreDeltaText = delta switch
+            {
+                > 0 => $"较上次 +{delta}",
+                < 0 => $"较上次 {delta}",
+                _ => "与上次持平"
+            };
+        }
+        else
+        {
+            HasScoreDelta = false;
+            IsScoreDeltaUp = false;
+            IsScoreDeltaDown = false;
+            ScoreDeltaText = "";
         }
     }
 
